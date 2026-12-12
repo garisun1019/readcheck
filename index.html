@@ -1138,12 +1138,16 @@
   </div>
 
   <!-- ==================== FLOATING SELECTION TOOLBAR ==================== -->
-  <div id="floating-toolbar" class="hidden fixed z-40 bg-card border-2 border-line border-b-4 rounded-2xl shadow-xl p-1 flex items-center gap-1 text-xs font-extrabold duo-pop-in">
-    <button onclick="playDuoSound('click'); toolbarAddNote()" class="px-2.5 py-1.5 rounded-xl hover:bg-amberBg text-ink transition-colors">📝 加入笔记</button>
+  <div id="floating-toolbar" class="hidden fixed z-40 bg-card border-2 border-line border-b-4 rounded-2xl shadow-xl p-1 flex flex-wrap items-center justify-center gap-1 text-xs font-extrabold max-w-[96vw] duo-pop-in">
+    <button onclick="playDuoSound('click'); toolbarAddNote()" class="px-2 py-1.5 rounded-xl hover:bg-amberBg text-ink transition-colors">📝 加入笔记</button>
     <div class="w-0.5 h-4 bg-line"></div>
-    <button onclick="playDuoSound('click'); toolbarSelfTranslate()" class="px-2.5 py-1.5 rounded-xl hover:bg-pineBg text-ink transition-colors">✍️ 自行翻译</button>
+    <button onclick="playDuoSound('click'); toolbarSelfTranslate()" class="px-2 py-1.5 rounded-xl hover:bg-pineBg text-ink transition-colors">✍️ 自行翻译</button>
     <div class="w-0.5 h-4 bg-line"></div>
-    <button onclick="playDuoSound('click'); toolbarStdTranslate()" class="px-2.5 py-1.5 rounded-xl hover:bg-duoBlue/15 text-ink transition-colors">🌐 标准翻译</button>
+    <button onclick="playDuoSound('click'); toolbarStdTranslate()" class="px-2 py-1.5 rounded-xl hover:bg-duoBlue/15 text-ink transition-colors">🌐 标准翻译</button>
+    <div class="w-0.5 h-4 bg-line"></div>
+    <button onclick="playDuoSound('click'); toolbarLookupDict()" class="px-2 py-1.5 rounded-xl hover:bg-amberBg text-ink transition-colors">📖 查词</button>
+    <div class="w-0.5 h-4 bg-line"></div>
+    <button onclick="playDuoSound('click'); toolbarReadAloud()" class="px-2 py-1.5 rounded-xl hover:bg-pineBg text-ink transition-colors">🔊 朗读</button>
   </div>
 
   <!-- ==================== SYNTAX HOVER TOOLTIP ==================== -->
@@ -1179,6 +1183,34 @@
       <button onclick="playDuoSound('pop'); saveStdTransToNote()" class="duo-btn duo-btn-green px-3 py-1.5 text-xs shrink-0">
         + 存入右侧笔记
       </button>
+    </div>
+  </div>
+
+  <!-- ==================== OFFLINE DICTIONARY POPOVER ==================== -->
+  <div id="dict-popover" class="hidden fixed z-40 w-[360px] max-w-[94vw] duo-card shadow-2xl p-4 space-y-2.5 duo-pop-in">
+    <div class="flex items-center justify-between gap-2">
+      <span class="text-xs font-black text-amberText flex items-center gap-1.5">📖 离线词典
+        <span id="dict-source-tag" class="hidden px-1.5 py-0.5 rounded-md bg-paperDark text-[9px] font-bold text-muted"></span>
+      </span>
+      <button onclick="closeDictPopover()" class="text-muted hover:text-ink text-xs font-black px-2 py-0.5 rounded-lg hover:bg-paperDark">✕</button>
+    </div>
+    <div class="flex items-center justify-between gap-2 min-w-0">
+      <div class="min-w-0">
+        <div id="dict-word" class="text-lg font-black text-ink truncate">—</div>
+        <div id="dict-phonetic" class="text-[11px] font-mono text-muted truncate"></div>
+      </div>
+      <button onclick="playDuoSound('click'); readDictWord()" title="朗读这个词"
+        class="shrink-0 w-9 h-9 rounded-xl bg-pineBg text-pine border-2 border-pine/30 text-sm font-black hover:opacity-80">🔊</button>
+    </div>
+    <div id="dict-loading" class="hidden flex items-center gap-2 text-xs font-bold text-muted py-2">
+      <span class="w-3.5 h-3.5 border-2 border-amberText/30 border-t-amberText rounded-full animate-spin"></span>
+      <span id="dict-loading-text">正在载入离线词典...</span>
+    </div>
+    <div id="dict-result" class="text-xs leading-relaxed text-ink font-medium max-h-[46vh] overflow-y-auto whitespace-pre-wrap select-text"></div>
+    <div id="dict-forms" class="hidden text-[11px] text-muted leading-relaxed border-t-2 border-line pt-2"></div>
+    <div class="flex items-center justify-between gap-2 pt-1">
+      <button onclick="closeDictPopover(); openSettingsModal('dict')" class="text-[10px] font-bold text-muted hover:text-ink underline decoration-dotted">管理离线词典</button>
+      <button onclick="playDuoSound('pop'); saveDictToNote()" class="duo-btn duo-btn-green px-2.5 py-1 text-[11px] shrink-0">+ 存入笔记</button>
     </div>
   </div>
 
@@ -1402,6 +1434,8 @@
         <!-- Left Sidebar Tabs -->
         <nav class="sm:w-48 shrink-0 border-b sm:border-b-0 sm:border-r border-line bg-surface p-2 flex sm:flex-col gap-1 overflow-x-auto">
           <button id="set-nav-ai" onclick="switchSettingsTab('ai')" class="px-3 py-2 rounded-xl text-left text-xs font-medium whitespace-nowrap transition-all">🤖 AI 模型与 API</button>
+          <button id="set-nav-tts" onclick="switchSettingsTab('tts')" class="px-3 py-2 rounded-xl text-left text-xs font-medium whitespace-nowrap transition-all">🔊 朗读与翻译</button>
+          <button id="set-nav-dict" onclick="switchSettingsTab('dict')" class="px-3 py-2 rounded-xl text-left text-xs font-medium whitespace-nowrap transition-all">📖 离线词典</button>
           <button id="set-nav-global" onclick="switchSettingsTab('global')" class="px-3 py-2 rounded-xl text-left text-xs font-medium whitespace-nowrap transition-all">🎨 全局与排版</button>
           <button id="set-nav-note" onclick="switchSettingsTab('note')" class="px-3 py-2 rounded-xl text-left text-xs font-medium whitespace-nowrap transition-all">📝 笔记模式</button>
           <button id="set-nav-syntax" onclick="switchSettingsTab('syntax')" class="px-3 py-2 rounded-xl text-left text-xs font-medium whitespace-nowrap transition-all">🧬 长难句标注</button>
@@ -1542,6 +1576,194 @@
                 <p class="text-[11px] text-muted mt-0.5">高频小操作（如划词翻译、长难句标注）可指定轻量低价模型，核心纠偏与全文总结指定高阶模型。</p>
               </div>
               <div id="ai-routing-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+            </div>
+          </div>
+
+          <!-- TAB 1.5: TTS & TRANSLATION PROVIDERS -->
+          <div id="set-panel-tts" class="hidden space-y-5">
+            <div class="p-4 rounded-2xl bg-card border border-line space-y-4">
+              <div>
+                <h4 class="text-xs font-bold text-ink">🔊 朗读引擎</h4>
+                <p class="text-[11px] text-muted mt-1 leading-relaxed">划选任意单词或句子后，点工具栏「🔊 朗读」即可发声。默认使用浏览器自带语音，不需要任何 API Key。</p>
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-ink mb-1">朗读引擎</label>
+                <select id="cfg-tts-provider" onchange="updateSetting('tts','provider',this.value); toggleTtsProviderUI()"
+                  class="w-full text-xs bg-paper border border-line rounded-xl px-3 py-2 text-ink focus:outline-none focus:border-ink">
+                  <option value="browser">浏览器语音（默认 · 免费 · 无需 Key）</option>
+                  <option value="minimax">MiniMax AI 语音（需 API Key 与音色码）</option>
+                </select>
+              </div>
+
+              <div id="tts-browser-wrap" class="space-y-3">
+                <div>
+                  <label class="block text-xs font-medium text-ink mb-1">英文音色</label>
+                  <div class="flex gap-2">
+                    <select id="cfg-tts-voice" onchange="updateSetting('tts','browserVoice',this.value)"
+                      class="flex-1 min-w-0 text-xs bg-paper border border-line rounded-xl px-3 py-2 text-ink focus:outline-none focus:border-ink">
+                      <option value="">自动选择英文音色</option>
+                    </select>
+                    <button type="button" onclick="refreshTtsVoices(true)" class="px-3 py-2 rounded-xl border border-line bg-paper text-xs text-muted hover:text-ink shrink-0">刷新</button>
+                  </div>
+                </div>
+                <div>
+                  <div class="flex items-center justify-between mb-1">
+                    <label class="text-xs font-medium text-ink">语速</label>
+                    <span id="cfg-tts-rate-val" class="text-xs font-mono font-semibold text-ink">1.0×</span>
+                  </div>
+                  <input id="cfg-tts-rate" type="range" min="0.6" max="1.5" step="0.05"
+                    oninput="document.getElementById('cfg-tts-rate-val').textContent=Number(this.value).toFixed(2)+'×'; updateSetting('tts','rate',parseFloat(this.value))"
+                    class="w-full accent-ink cursor-pointer" />
+                </div>
+              </div>
+
+              <div id="tts-minimax-wrap" class="hidden space-y-3 pt-3 border-t border-line">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div class="sm:col-span-2">
+                    <div class="flex items-center justify-between mb-1">
+                      <label class="text-xs font-medium text-ink">MiniMax API Key</label>
+                      <span class="text-[11px] text-pine">🔒 仅保存在当前浏览器 localStorage</span>
+                    </div>
+                    <input id="cfg-minimax-key" type="password" oninput="updateMiniMax('apiKey', this.value.trim())"
+                      placeholder="填入 MiniMax 开放平台的 API Key"
+                      class="w-full text-xs bg-paper border border-line rounded-xl px-3 py-2 text-ink focus:outline-none focus:border-ink font-mono" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-medium text-ink mb-1">GroupId</label>
+                    <input id="cfg-minimax-group" type="text" oninput="updateMiniMax('groupId', this.value.trim())"
+                      placeholder="MiniMax 账号 GroupId"
+                      class="w-full text-xs bg-paper border border-line rounded-xl px-3 py-2 text-ink focus:outline-none focus:border-ink font-mono" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-medium text-ink mb-1">音色码 Voice ID</label>
+                    <input id="cfg-minimax-voice" type="text" oninput="updateMiniMax('voiceId', this.value.trim())"
+                      placeholder="例如 male-qn-qingse"
+                      class="w-full text-xs bg-paper border border-line rounded-xl px-3 py-2 text-ink focus:outline-none focus:border-ink font-mono" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-medium text-ink mb-1">TTS 模型</label>
+                    <select id="cfg-minimax-model" onchange="updateMiniMax('model', this.value)"
+                      class="w-full text-xs bg-paper border border-line rounded-xl px-3 py-2 text-ink focus:outline-none focus:border-ink">
+                      <option value="speech-02-hd">speech-02-hd（高清）</option>
+                      <option value="speech-02-turbo">speech-02-turbo（高速）</option>
+                      <option value="speech-01-hd">speech-01-hd</option>
+                      <option value="speech-01-turbo">speech-01-turbo</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-medium text-ink mb-1">语速</label>
+                    <input id="cfg-minimax-speed" type="number" min="0.5" max="2" step="0.1" oninput="updateMiniMax('speed', parseFloat(this.value) || 1)"
+                      class="w-full text-xs bg-paper border border-line rounded-xl px-3 py-2 text-ink focus:outline-none focus:border-ink font-mono" />
+                  </div>
+                  <div class="sm:col-span-2">
+                    <label class="block text-xs font-medium text-ink mb-1">接口地址（一般无需修改）</label>
+                    <input id="cfg-minimax-base" type="url" oninput="updateMiniMax('baseUrl', this.value.trim())"
+                      placeholder="https://api.minimax.chat/v1/t2a_v2"
+                      class="w-full text-xs bg-paper border border-line rounded-xl px-3 py-2 text-ink focus:outline-none focus:border-ink font-mono" />
+                  </div>
+                </div>
+                <p class="text-[10px] text-muted leading-relaxed">MiniMax 接口直接从浏览器调用，若你的网络或账号策略禁止跨域，可改用自建代理地址。GroupId 会作为 URL 查询参数附加。</p>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-3 pt-2 border-t border-line">
+                <button type="button" onclick="testTTS()" id="btn-tts-test"
+                  class="px-3.5 py-2 rounded-xl bg-ink text-paper text-xs font-semibold hover:opacity-90">试听当前引擎</button>
+                <span id="tts-test-result" class="text-xs text-muted"></span>
+              </div>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-card border border-line space-y-3">
+              <div>
+                <h4 class="text-xs font-bold text-ink">🌐 划词标准翻译引擎</h4>
+                <p class="text-[11px] text-muted mt-1 leading-relaxed">可以选择继续用已配置的 AI 模型做语境翻译，或改用小牛翻译（NiuTrans）机器翻译。</p>
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-ink mb-1">翻译引擎</label>
+                <select id="cfg-trans-provider" onchange="updateSetting('translate','provider',this.value); toggleTranslateProviderUI()"
+                  class="w-full text-xs bg-paper border border-line rounded-xl px-3 py-2 text-ink focus:outline-none focus:border-ink">
+                  <option value="ai">AI 模型语境翻译（默认）</option>
+                  <option value="niutrans">小牛翻译 NiuTrans（机器翻译）</option>
+                </select>
+              </div>
+              <div id="niutrans-wrap" class="hidden space-y-3 pt-2 border-t border-line">
+                <div>
+                  <div class="flex items-center justify-between mb-1">
+                    <label class="text-xs font-medium text-ink">小牛翻译 API Key</label>
+                    <span class="text-[11px] text-pine">🔒 仅保存在当前浏览器 localStorage</span>
+                  </div>
+                  <input id="cfg-niutrans-key" type="password" oninput="updateNiuTrans('apiKey', this.value.trim())"
+                    placeholder="填入小牛翻译开放平台的 apikey"
+                    class="w-full text-xs bg-paper border border-line rounded-xl px-3 py-2 text-ink focus:outline-none focus:border-ink font-mono" />
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs font-medium text-ink mb-1">源语言</label>
+                    <input id="cfg-niutrans-from" type="text" oninput="updateNiuTrans('from', this.value.trim())" placeholder="en"
+                      class="w-full text-xs bg-paper border border-line rounded-xl px-3 py-2 text-ink focus:outline-none focus:border-ink font-mono" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-medium text-ink mb-1">目标语言</label>
+                    <input id="cfg-niutrans-to" type="text" oninput="updateNiuTrans('to', this.value.trim())" placeholder="zh"
+                      class="w-full text-xs bg-paper border border-line rounded-xl px-3 py-2 text-ink focus:outline-none focus:border-ink font-mono" />
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-ink mb-1">接口地址（一般无需修改）</label>
+                  <input id="cfg-niutrans-base" type="url" oninput="updateNiuTrans('baseUrl', this.value.trim())"
+                    placeholder="https://api.niutrans.com/NiuTransServer/translation"
+                    class="w-full text-xs bg-paper border border-line rounded-xl px-3 py-2 text-ink focus:outline-none focus:border-ink font-mono" />
+                </div>
+                <div class="flex flex-wrap items-center gap-3">
+                  <button type="button" onclick="testNiuTrans()" class="px-3.5 py-2 rounded-xl bg-ink text-paper text-xs font-semibold hover:opacity-90">测试翻译</button>
+                  <span id="niutrans-test-result" class="text-xs text-muted"></span>
+                </div>
+                <p class="text-[10px] text-muted leading-relaxed">小牛翻译由浏览器直接请求。若控制台提示跨域，请在小牛后台配置允许的来源，或填写你自己的转发地址。</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 1.6: OFFLINE DICTIONARY -->
+          <div id="set-panel-dict" class="hidden space-y-5">
+            <div class="p-4 rounded-2xl bg-card border border-line space-y-3">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h4 class="text-xs font-bold text-ink">📖 内置常用词离线词典</h4>
+                  <p class="text-[11px] text-muted mt-1 leading-relaxed">内置常用词与考试高频词的音标、中文释义与词形变化。首次查词时加载并缓存到浏览器，之后断网也能用。</p>
+                </div>
+                <label class="flex items-center gap-2 text-xs text-ink cursor-pointer select-none shrink-0">
+                  <input id="cfg-dict-builtin" type="checkbox" onchange="updateSetting('dict','builtinEnabled',this.checked)" class="w-4 h-4 accent-ink" />
+                  <span>启用</span>
+                </label>
+              </div>
+              <div class="text-[11px] text-muted flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span id="dict-builtin-status">尚未载入</span>
+                <span class="text-line">·</span>
+                <span>词库来源：ECDICT（MIT License）</span>
+              </div>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-card border border-line space-y-3">
+              <div>
+                <h4 class="text-xs font-bold text-ink">导入自己的词典（仅存本机）</h4>
+                <p class="text-[11px] text-muted mt-1 leading-relaxed">支持 MDict 的 .mdx 与 StarDict 的 .ifo/.idx/.dict 文件。请仅导入你有权使用的词典；文件只保存在当前浏览器的 IndexedDB 中，不会上传。</p>
+              </div>
+              <div class="flex flex-wrap gap-2.5">
+                <label class="px-3.5 py-2 rounded-xl border border-line bg-paper hover:border-ink text-xs font-semibold text-ink cursor-pointer">
+                  📥 导入 .mdx
+                  <input type="file" accept=".mdx" onchange="importMdxDictionary(event)" class="hidden" />
+                </label>
+                <label class="px-3.5 py-2 rounded-xl border border-line bg-paper hover:border-ink text-xs font-semibold text-ink cursor-pointer">
+                  📥 导入 StarDict（可多选）
+                  <input type="file" multiple accept=".ifo,.idx,.dict,.idx.gz,.dict.dz,.syn" onchange="importStarDictFiles(event)" class="hidden" />
+                </label>
+              </div>
+              <div id="dict-import-status" class="hidden text-xs font-bold text-duoBlue bg-duoBlue/10 rounded-xl px-3 py-2"></div>
+              <p class="text-[10px] text-muted leading-relaxed">说明：暂不支持加密词典、LZO 压缩的 MDX 以及 MDD 图片/发音资源；StarDict 的 .dict.dz 会先解压再保存。</p>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-card border border-line space-y-3">
+              <h4 class="text-xs font-bold text-ink">已安装词典与查词顺序</h4>
+              <div id="dict-installed-list" class="space-y-2 text-xs text-muted">尚未导入额外词典。</div>
             </div>
           </div>
 
@@ -2135,6 +2357,31 @@
       bottom: {
         strictness: 'standard',
         collapseFullTrans: false
+      },
+      tts: {
+        provider: 'browser',
+        rate: 1,
+        browserVoice: '',
+        minimax: {
+          apiKey: '',
+          groupId: '',
+          model: 'speech-02-hd',
+          voiceId: '',
+          speed: 1,
+          baseUrl: 'https://api.minimax.chat/v1/t2a_v2'
+        }
+      },
+      translate: {
+        provider: 'ai',
+        niutrans: {
+          apiKey: '',
+          from: 'en',
+          to: 'zh',
+          baseUrl: 'https://api.niutrans.com/NiuTransServer/translation'
+        }
+      },
+      dict: {
+        builtinEnabled: true
       }
     };
 
@@ -2347,6 +2594,8 @@
           out.ai.routing = { ...out.ai.routing, ...(saved.ai.routing || {}) };
         }
       }
+      if (saved.tts?.minimax) out.tts.minimax = { ...out.tts.minimax, ...saved.tts.minimax };
+      if (saved.translate?.niutrans) out.translate.niutrans = { ...out.translate.niutrans, ...saved.translate.niutrans };
       return out;
     }
 
@@ -2968,10 +3217,12 @@
       const tb = document.getElementById('floating-toolbar');
       tb.classList.remove('hidden');
       const tbW = tb.offsetWidth || 250;
+      const tbH = tb.offsetHeight || 40;
       const left = Math.max(10, Math.min(window.innerWidth - tbW - 10, rect.left + rect.width / 2 - tbW / 2));
-      const top = Math.max(58, rect.top - 46);
+      let top = rect.top - tbH - 8;
+      if (top < 58) top = Math.min(window.innerHeight - tbH - 10, rect.bottom + 8);
       tb.style.left = `${left}px`;
-      tb.style.top = `${top}px`;
+      tb.style.top = `${Math.max(58, top)}px`;
     }
 
     function hideFloatingToolbar() {
@@ -3095,11 +3346,13 @@
       pop.style.top = `${top}px`;
 
       try {
-        const trans = await callAI({
-          task: 'stdTranslate',
-          systemPrompt: '你是资深英汉翻译专家。请结合所在段落语境，直接给出选中英文词组或句子的精准、地道中文翻译，不要多余寒暄。如果是熟词僻义，可在括号内极简注明本语境词义。',
-          userPrompt: `【所在段落】\n${getCurrentParagraphText()}\n\n【需要翻译的片段】\n${text}`
-        });
+        const trans = appSettings.translate?.provider === 'niutrans'
+          ? await niutransTranslate(text)
+          : await callAI({
+              task: 'stdTranslate',
+              systemPrompt: '你是资深英汉翻译专家。请结合所在段落语境，直接给出选中英文词组或句子的精准、地道中文翻译，不要多余寒暄。如果是熟词僻义，可在括号内极简注明本语境词义。',
+              userPrompt: `【所在段落】\n${getCurrentParagraphText()}\n\n【需要翻译的片段】\n${text}`
+            });
         popoverContext.translation = trans;
         document.getElementById('std-trans-result').textContent = trans;
         document.getElementById('std-trans-actions').classList.remove('hidden');
@@ -3108,8 +3361,8 @@
         document.getElementById('std-trans-result').innerHTML = `
           <div class="text-vermilion text-xs space-y-2">
             <div>翻译失败：${escapeHtml(err.message)}</div>
-            <button onclick="closeStdTransPopover(); openSettingsModal('ai')" class="px-2.5 py-1 rounded-lg bg-vermilion text-white text-[11px] font-medium">
-              前往配置自己的 API Key
+            <button onclick="closeStdTransPopover(); openSettingsModal('tts')" class="px-2.5 py-1 rounded-lg bg-vermilion text-white text-[11px] font-medium">
+              前往配置翻译 / API Key
             </button>
           </div>`;
       } finally {
@@ -3216,6 +3469,1148 @@
       closeStdTransPopover();
       switchRightTab('notes');
       showToast('已将摘录与标准译文存入笔记', 'success');
+    }
+
+    // =========================================================================
+    // 6.5 TEXT-TO-SPEECH & NIUTRANS
+    // =========================================================================
+    let ttsAudioEl = null;
+    let ttsObjectUrl = null;
+
+    function getEnglishVoices() {
+      if (!('speechSynthesis' in window)) return [];
+      return speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang || ''));
+    }
+
+    function refreshTtsVoices(manual = false) {
+      const sel = document.getElementById('cfg-tts-voice');
+      if (!sel) return;
+      const voices = getEnglishVoices();
+      const current = appSettings.tts?.browserVoice || '';
+      sel.innerHTML = `<option value="">自动选择英文音色</option>` + voices.map(v =>
+        `<option value="${escapeHtml(v.voiceURI)}">${escapeHtml(v.name)} (${escapeHtml(v.lang)})</option>`
+      ).join('');
+      sel.value = voices.some(v => v.voiceURI === current) ? current : '';
+      if (manual) {
+        showToast(voices.length ? `已载入 ${voices.length} 个英文音色` : '浏览器尚未返回可用音色，请稍后再试', voices.length ? 'success' : 'info');
+      }
+    }
+
+    function speakBrowser(text) {
+      if (!('speechSynthesis' in window)) throw new Error('当前浏览器不支持语音合成');
+      speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      const isChinese = /[\u4e00-\u9fa5]/.test(text);
+      utter.lang = isChinese ? 'zh-CN' : 'en-US';
+      utter.rate = Math.max(0.5, Math.min(2, Number(appSettings.tts?.rate) || 1));
+      const voices = speechSynthesis.getVoices();
+      let voice = voices.find(v => v.voiceURI === appSettings.tts?.browserVoice);
+      if (!voice) {
+        voice = voices.find(v => /^en([-_]|$)/i.test(v.lang || '') && /natural|samantha|google|microsoft/i.test(v.name || ''))
+          || voices.find(v => /^en([-_]|$)/i.test(v.lang || ''));
+      }
+      if (voice) utter.voice = voice;
+      speechSynthesis.speak(utter);
+    }
+
+    function stopTtsAudio() {
+      if (ttsAudioEl) {
+        try { ttsAudioEl.pause(); } catch {}
+        ttsAudioEl = null;
+      }
+      if (ttsObjectUrl) {
+        URL.revokeObjectURL(ttsObjectUrl);
+        ttsObjectUrl = null;
+      }
+    }
+
+    async function speakMiniMax(text) {
+      const cfg = appSettings.tts?.minimax || {};
+      const key = (cfg.apiKey || '').trim();
+      const voiceId = (cfg.voiceId || '').trim();
+      if (!key) throw new Error('尚未填写 MiniMax API Key');
+      if (!voiceId) throw new Error('尚未填写 MiniMax 音色码 Voice ID');
+      const groupId = (cfg.groupId || '').trim();
+      let base = (cfg.baseUrl || 'https://api.minimax.chat/v1/t2a_v2').trim();
+      if (groupId && !/[?&]GroupId=/i.test(base)) {
+        base += `${base.includes('?') ? '&' : '?'}GroupId=${encodeURIComponent(groupId)}`;
+      }
+      let res;
+      try {
+        res = await fetch(base, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${key}`
+          },
+          body: JSON.stringify({
+            model: cfg.model || 'speech-02-hd',
+            text,
+            stream: false,
+            voice_setting: {
+              voice_id: voiceId,
+              speed: Number(cfg.speed) || 1,
+              vol: 1,
+              pitch: 0
+            },
+            audio_setting: {
+              sample_rate: 32000,
+              bitrate: 128000,
+              format: 'mp3'
+            }
+          })
+        });
+      } catch {
+        throw new Error('无法连接 MiniMax 接口（可能是网络或跨域限制），可改用自建代理地址');
+      }
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(`MiniMax 请求失败 (${res.status})：${data?.base_resp?.status_msg || '请检查 Key、GroupId 与音色码'}`);
+      }
+      const hex = data?.data?.audio;
+      if (!hex) {
+        throw new Error(data?.base_resp?.status_msg || 'MiniMax 未返回音频数据');
+      }
+      const cleanHex = String(hex).replace(/[^0-9a-f]/gi, '');
+      if (!cleanHex) throw new Error('MiniMax 返回的音频数据无效');
+      const bytes = new Uint8Array(cleanHex.length / 2);
+      for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(cleanHex.substr(i * 2, 2), 16);
+      stopTtsAudio();
+      ttsObjectUrl = URL.createObjectURL(new Blob([bytes], { type: 'audio/mpeg' }));
+      ttsAudioEl = new Audio(ttsObjectUrl);
+      await ttsAudioEl.play();
+      ttsAudioEl.onended = stopTtsAudio;
+    }
+
+    async function speakText(text) {
+      const clean = String(text || '').trim();
+      if (!clean) return;
+      if ((appSettings.tts?.provider || 'browser') === 'minimax') {
+        showToast('正在生成 AI 语音...', 'info');
+        await speakMiniMax(clean);
+      } else {
+        speakBrowser(clean);
+      }
+    }
+
+    async function testTTS() {
+      const el = document.getElementById('tts-test-result');
+      if (el) el.textContent = '正在试听...';
+      try {
+        await speakText('Reading is a conversation with the author.');
+        if (el) el.textContent = '✓ 已开始播放';
+      } catch (err) {
+        if (el) el.textContent = `失败：${err.message}`;
+        showToast(err.message, 'error');
+      }
+    }
+
+    function toolbarReadAloud() {
+      const text = pendingSelectionText;
+      hideFloatingToolbar();
+      window.getSelection()?.removeAllRanges();
+      if (!text) return;
+      speakText(text).catch(err => showToast(`朗读失败：${err.message}`, 'error'));
+    }
+
+    function updateTTS(field, value) {
+      if (!appSettings.tts) appSettings.tts = {};
+      appSettings.tts[field] = value;
+      saveStorage(KEYS.SETTINGS, appSettings);
+    }
+
+    function updateMiniMax(field, value) {
+      if (!appSettings.tts) appSettings.tts = {};
+      if (!appSettings.tts.minimax) appSettings.tts.minimax = {};
+      appSettings.tts.minimax[field] = value;
+      saveStorage(KEYS.SETTINGS, appSettings);
+    }
+
+    function toggleTtsProviderUI() {
+      const provider = appSettings.tts?.provider || 'browser';
+      document.getElementById('tts-browser-wrap')?.classList.toggle('hidden', provider !== 'browser');
+      document.getElementById('tts-minimax-wrap')?.classList.toggle('hidden', provider !== 'minimax');
+    }
+
+    async function niutransTranslate(text) {
+      const cfg = appSettings.translate?.niutrans || {};
+      const key = (cfg.apiKey || '').trim();
+      if (!key) throw new Error('尚未填写小牛翻译 API Key');
+      const base = (cfg.baseUrl || 'https://api.niutrans.com/NiuTransServer/translation').trim();
+      const body = new URLSearchParams({
+        from: cfg.from || 'en',
+        to: cfg.to || 'zh',
+        apikey: key,
+        src_text: text
+      });
+      let res;
+      try {
+        res = await fetch(base, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+          body: body.toString()
+        });
+      } catch {
+        throw new Error('无法连接小牛翻译（可能是网络或跨域限制），可在设置中填写自建转发地址');
+      }
+      const raw = await res.text();
+      let data = null;
+      try { data = JSON.parse(raw); } catch {}
+      if (!res.ok) throw new Error(`小牛翻译请求失败 (${res.status})：${raw.slice(0, 120)}`);
+      if (!data) throw new Error('小牛翻译返回内容无法解析');
+      if (data.error_code) throw new Error(`小牛翻译错误 ${data.error_code}：${data.error_msg || '请检查 API Key 与语言方向'}`);
+      const out = data.tgt_text || data.target || data.translation || '';
+      if (!out) throw new Error(data.error_msg || '小牛翻译未返回译文');
+      return String(out).trim();
+    }
+
+    async function testNiuTrans() {
+      const el = document.getElementById('niutrans-test-result');
+      if (el) el.textContent = '正在翻译...';
+      try {
+        const out = await niutransTranslate('The quick brown fox jumps over the lazy dog.');
+        if (el) el.textContent = `✓ ${out}`;
+      } catch (err) {
+        if (el) el.textContent = `失败：${err.message}`;
+      }
+    }
+
+    function updateTranslateSetting(field, value) {
+      if (!appSettings.translate) appSettings.translate = {};
+      appSettings.translate[field] = value;
+      saveStorage(KEYS.SETTINGS, appSettings);
+    }
+
+    function updateNiuTrans(field, value) {
+      if (!appSettings.translate) appSettings.translate = {};
+      if (!appSettings.translate.niutrans) appSettings.translate.niutrans = {};
+      appSettings.translate.niutrans[field] = value;
+      saveStorage(KEYS.SETTINGS, appSettings);
+    }
+
+    function toggleTranslateProviderUI() {
+      const provider = appSettings.translate?.provider || 'ai';
+      document.getElementById('niutrans-wrap')?.classList.toggle('hidden', provider !== 'niutrans');
+    }
+
+    // =========================================================================
+    // 6.6 OFFLINE DICTIONARY ENGINE (BUILT-IN ECDICT + MDX + STARDICT)
+    // =========================================================================
+    const BUILTIN_DICT_ASSET = 'dict/ecdict-common.json?v=3';
+    const BUILTIN_DICT_CACHE_KEY = 'builtin-ecdict-common-v3';
+    const DICT_DB_NAME = 'readcheck_dict_v1';
+
+    let dictDbPromise = null;
+    let builtinDict = null;
+    let builtinDictPromise = null;
+    let installedDictsCache = null;
+    const dictRuntime = new Map();
+    let dictLookupResult = null;
+    let dictLookupParaIdx = null;
+
+    function openDictDB() {
+      if (dictDbPromise) return dictDbPromise;
+      dictDbPromise = new Promise((resolve, reject) => {
+        if (!('indexedDB' in window)) {
+          reject(new Error('当前浏览器不支持 IndexedDB'));
+          return;
+        }
+        let req;
+        try {
+          req = indexedDB.open(DICT_DB_NAME, 1);
+        } catch (err) {
+          reject(err);
+          return;
+        }
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          ['meta', 'index', 'files', 'assets'].forEach(store => {
+            if (!db.objectStoreNames.contains(store)) db.createObjectStore(store);
+          });
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error || new Error('无法打开词典数据库'));
+        req.onblocked = () => reject(new Error('词典数据库被其他页面占用，请关闭后重试'));
+      });
+      return dictDbPromise;
+    }
+
+    function idbOp(store, mode, fn) {
+      return openDictDB().then(db => new Promise((resolve, reject) => {
+        let tx;
+        try {
+          tx = db.transaction(store, mode);
+        } catch (err) {
+          reject(err);
+          return;
+        }
+        const req = fn(tx.objectStore(store));
+        tx.oncomplete = () => resolve(req ? req.result : undefined);
+        tx.onerror = () => reject(tx.error || req?.error);
+        tx.onabort = () => reject(tx.error || new Error('词典数据库操作被中止'));
+      }));
+    }
+
+    function idbGet(store, key) { return idbOp(store, 'readonly', s => s.get(key)); }
+    function idbPut(store, key, value) { return idbOp(store, 'readwrite', s => s.put(value, key)); }
+    function idbDel(store, key) { return idbOp(store, 'readwrite', s => s.delete(key)); }
+    function idbGetAll(store) { return idbOp(store, 'readonly', s => s.getAll()); }
+
+    async function inflateZlib(bytes, expectedSize) {
+      if (typeof DecompressionStream === 'undefined') {
+        throw new Error('当前浏览器不支持解压词典，请升级到较新的 Chrome / Edge / Safari');
+      }
+      const attempt = async format => {
+        const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream(format));
+        const buf = await new Response(stream).arrayBuffer();
+        return new Uint8Array(buf);
+      };
+      try {
+        return await attempt('deflate');
+      } catch {
+        return await attempt('deflate-raw');
+      }
+    }
+
+    async function inflateGzip(bytes) {
+      if (typeof DecompressionStream === 'undefined') {
+        throw new Error('当前浏览器不支持解压词典，请升级浏览器');
+      }
+      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+      const buf = await new Response(stream).arrayBuffer();
+      return new Uint8Array(buf);
+    }
+
+    function sanitizeDictionaryText(text) {
+      return String(text || '')
+        .replace(/\u00a0/g, ' ')
+        .replace(/\r\n?/g, '\n')
+        .replace(/[ \t]+\n/g, '\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .replace(/\u0000/g, '')
+        .trim();
+    }
+
+    function sanitizeDefinitionHtml(html) {
+      const raw = String(html || '');
+      if (!/[<>&]/.test(raw)) return sanitizeDictionaryText(raw);
+      try {
+        const doc = new DOMParser().parseFromString(raw, 'text/html');
+        doc.querySelectorAll('script,style,link,iframe,object,embed,audio,video,img,svg,form,input,button').forEach(n => n.remove());
+        doc.querySelectorAll('br').forEach(n => n.replaceWith('\n'));
+        doc.querySelectorAll('p,div,li,tr,h1,h2,h3,h4,h5,h6,blockquote,section,article').forEach(n => n.append('\n'));
+        doc.querySelectorAll('td,th').forEach(n => n.append(' '));
+        return sanitizeDictionaryText(doc.body ? doc.body.textContent : raw);
+      } catch {
+        return sanitizeDictionaryText(raw.replace(/<[^>]+>/g, ' '));
+      }
+    }
+
+    function normalizeDictTerm(raw) {
+      return String(raw || '')
+        .replace(/[’‘]/g, "'")
+        .replace(/\s+/g, ' ')
+        .replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, '')
+        .toLowerCase();
+    }
+
+    function lemmaCandidates(word) {
+      const out = [];
+      const add = s => { if (s && s !== word && !out.includes(s)) out.push(s); };
+      if (word.endsWith('ies')) add(word.slice(0, -3) + 'y');
+      if (word.endsWith('ves')) { add(word.slice(0, -3) + 'f'); add(word.slice(0, -3) + 'fe'); }
+      if (word.endsWith('ied')) add(word.slice(0, -3) + 'y');
+      if (word.endsWith('ing')) {
+        add(word.slice(0, -3));
+        add(word.slice(0, -3) + 'e');
+        if (word.length > 4 && word[word.length - 4] === word[word.length - 5]) add(word.slice(0, -4));
+      }
+      if (word.endsWith('ed')) {
+        add(word.slice(0, -2));
+        add(word.slice(0, -1));
+        if (word.length > 3 && word[word.length - 3] === word[word.length - 4]) add(word.slice(0, -3));
+      }
+      if (word.endsWith('es')) add(word.slice(0, -2));
+      if (word.endsWith('s')) add(word.slice(0, -1));
+      if (word.endsWith('est')) { add(word.slice(0, -3)); add(word.slice(0, -2)); }
+      if (word.endsWith('er')) { add(word.slice(0, -2)); add(word.slice(0, -1)); }
+      if (word.endsWith('ly')) add(word.slice(0, -2));
+      return out;
+    }
+
+    function lookupTerms(raw) {
+      const term = normalizeDictTerm(raw);
+      if (!term) return [];
+      return [term, ...lemmaCandidates(term)];
+    }
+
+    async function updateBuiltinDictStatus() {
+      const el = document.getElementById('dict-builtin-status');
+      if (!el) return;
+      if (!builtinDict?.words) {
+        try {
+          const cached = await idbGet('assets', BUILTIN_DICT_CACHE_KEY);
+          if (cached?.words) builtinDict = cached;
+        } catch {}
+      }
+      const count = builtinDict?.words ? Object.keys(builtinDict.words).length : 0;
+      el.textContent = count ? `已缓存 · ${count.toLocaleString()} 词条` : '尚未载入（首次查词时自动下载并缓存）';
+    }
+
+    async function loadBuiltinDictionary() {
+      if (builtinDict) return builtinDict;
+      if (builtinDictPromise) return builtinDictPromise;
+      builtinDictPromise = (async () => {
+        let cached = null;
+        try { cached = await idbGet('assets', BUILTIN_DICT_CACHE_KEY); } catch {}
+        if (cached?.words) {
+          builtinDict = cached;
+          updateBuiltinDictStatus();
+          return cached;
+        }
+        const res = await fetch(BUILTIN_DICT_ASSET, { cache: 'force-cache' });
+        if (!res.ok) throw new Error('内置词典资源加载失败，请检查网络后重试');
+        const data = await res.json();
+        if (!data?.words) throw new Error('内置词典数据格式无效');
+        builtinDict = data;
+        try { await idbPut('assets', BUILTIN_DICT_CACHE_KEY, data); } catch {}
+        updateBuiltinDictStatus();
+        return data;
+      })();
+      try {
+        return await builtinDictPromise;
+      } finally {
+        builtinDictPromise = null;
+      }
+    }
+
+    function formatDictForms(exchange) {
+      const labels = { p: '过去式', d: '过去分词', i: '现在分词', 3: '第三人称单数', r: '比较级', t: '最高级', s: '复数', 0: '原形', 1: '原形变化' };
+      return String(exchange || '').split('/').map(seg => {
+        const idx = seg.indexOf(':');
+        if (idx < 0) return '';
+        const code = seg.slice(0, idx);
+        const val = seg.slice(idx + 1);
+        return labels[code] && val ? `${labels[code]}：${val}` : '';
+      }).filter(Boolean).join(' · ');
+    }
+
+    function findBuiltinEntry(data, term) {
+      const entry = data.words[term];
+      if (!entry) return null;
+      const [phonetic, translation, english, exchange] = entry;
+      return {
+        word: term,
+        phonetic: phonetic || '',
+        text: sanitizeDictionaryText(translation || english || ''),
+        forms: formatDictForms(exchange),
+        source: '内置 · ECDICT',
+        note: ''
+      };
+    }
+
+    function lookupBuiltinDictionary(data, terms) {
+      for (const term of terms) {
+        const hit = findBuiltinEntry(data, term);
+        if (hit) return hit;
+      }
+      const phrase = terms[0] || '';
+      if (/\s/.test(phrase)) {
+        for (const token of phrase.split(/\s+/)) {
+          const hit = findBuiltinEntry(data, token);
+          if (hit) return { ...hit, note: '（选中内容为短语，以下为其中单词）' };
+        }
+      }
+      return null;
+    }
+
+    async function loadInstalledDicts(force = false) {
+      if (installedDictsCache && !force) return installedDictsCache;
+      try {
+        const all = await idbGetAll('meta');
+        installedDictsCache = (all || [])
+          .filter(m => m && m.id)
+          .sort((a, b) => (a.order || 0) - (b.order || 0));
+      } catch {
+        installedDictsCache = [];
+      }
+      return installedDictsCache;
+    }
+
+    async function getImportedRuntime(meta) {
+      if (dictRuntime.has(meta.id)) {
+        const cached = dictRuntime.get(meta.id);
+        if (cached.index) meta._index = cached.index;
+        return cached;
+      }
+      const index = meta._index || await idbGet('index', meta.id);
+      if (!index || !Array.isArray(index.keys)) throw new Error(`词典「${meta.name}」索引缺失，请重新导入`);
+      meta._index = index;
+      const map = new Map();
+      for (let i = 0; i < index.keys.length; i++) {
+        const key = String(index.keys[i] || '').toLowerCase();
+        if (key && !map.has(key)) map.set(key, i);
+      }
+      const runtime = { map, index, buffer: null, recordCache: new Map() };
+      dictRuntime.set(meta.id, runtime);
+      return runtime;
+    }
+
+    async function getDictFileBuffer(meta, runtime) {
+      if (runtime.buffer) return runtime.buffer;
+      const stored = await idbGet('files', meta.fileKey || meta.id);
+      if (!stored) throw new Error(`词典「${meta.name}」的数据文件丢失，请重新导入`);
+      runtime.buffer = stored instanceof ArrayBuffer ? stored : await stored.arrayBuffer();
+      return runtime.buffer;
+    }
+
+    function mdxReadNumber(dv, pos, isV2) {
+      return dv.getUint32(isV2 ? pos + 4 : pos);
+    }
+
+    function mdxNumberSize(isV2) {
+      return isV2 ? 8 : 4;
+    }
+
+    function createMdxScanner(bytes, isV2, encoding) {
+      const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      const utf16 = /utf-?16/i.test(encoding);
+      const decoder = new TextDecoder(utf16 ? 'utf-16le' : 'utf-8');
+      let offset = 0;
+      return {
+        get offset() { return offset; },
+        num() {
+          const value = dv.getUint32(isV2 ? offset + 4 : offset);
+          offset += isV2 ? 8 : 4;
+          return value;
+        },
+        short() {
+          const value = utf16 ? dv.getUint16(offset) : dv.getUint8(offset);
+          offset += utf16 ? 2 : 1;
+          return value;
+        },
+        text() {
+          const start = offset;
+          if (utf16) {
+            while (offset + 1 < bytes.length && dv.getUint16(offset) !== 0) offset += 2;
+            const end = offset;
+            offset += 2;
+            return decoder.decode(bytes.subarray(start, end));
+          }
+          while (offset < bytes.length && bytes[offset] !== 0) offset++;
+          const end = offset;
+          offset += 1;
+          return decoder.decode(bytes.subarray(start, end));
+        },
+        textSized(len) {
+          const bytesLen = utf16 ? len * 2 : len;
+          const start = offset;
+          offset += bytesLen;
+          if (isV2) offset += utf16 ? 2 : 1;
+          return decoder.decode(bytes.subarray(start, start + bytesLen));
+        }
+      };
+    }
+
+    async function readMdxBlock(bytes, start, compSize, decompSize, isV2, label) {
+      if (start < 0 || start + compSize > bytes.length || compSize < 0) {
+        throw new Error(`MDX ${label}越界，文件可能已损坏`);
+      }
+      const compType = bytes[start];
+      if (compType === 0) {
+        return bytes.subarray(start + (isV2 ? 8 : 0), start + compSize);
+      }
+      if (start + 8 > bytes.length) throw new Error(`MDX ${label}头部不完整`);
+      const compressed = bytes.subarray(start + 8, start + compSize);
+      if (compType === 2) return inflateZlib(compressed, decompSize);
+      if (compType === 1) throw new Error('该 MDX 使用 LZO 压缩，暂不支持，请换用 zlib 压缩的版本');
+      throw new Error(`MDX ${label}使用未知压缩类型 ${compType}`);
+    }
+
+    async function parseMdxFile(buffer, onProgress) {
+      const bytes = new Uint8Array(buffer);
+      if (bytes.length < 16) throw new Error('文件太小，不是有效的 MDX');
+      const dv = new DataView(buffer);
+      const headerSize = dv.getUint32(0);
+      if (headerSize <= 0 || headerSize > bytes.length - 8) throw new Error('不是有效的 MDX 文件');
+      const headerText = new TextDecoder('utf-16le').decode(bytes.subarray(4, 4 + headerSize)).replace(/\0+$/, '');
+      const attrs = {};
+      headerText.replace(/([A-Za-z_][\w.-]*)\s*=\s*"([^"]*)"/g, (_, key, value) => {
+        attrs[key] = value;
+        return '';
+      });
+      const encrypted = attrs.Encrypted;
+      if (encrypted && !/^(no|0)$/i.test(String(encrypted))) {
+        throw new Error('该 MDX 词典已加密，暂不支持');
+      }
+      const isV2 = parseFloat(attrs.GeneratedByEngineVersion || '1.0') >= 2;
+      const encoding = attrs.Encoding || 'UTF-16';
+
+      const keywordStart = 4 + headerSize + 4;
+      let numKeyBlocks, numEntries, keyIndexDecompLen, keyIndexCompLen, keyBlocksLen, keywordSummaryLen;
+      if (isV2) {
+        numKeyBlocks = mdxReadNumber(dv, keywordStart, true);
+        numEntries = mdxReadNumber(dv, keywordStart + 8, true);
+        keyIndexDecompLen = mdxReadNumber(dv, keywordStart + 16, true);
+        keyIndexCompLen = mdxReadNumber(dv, keywordStart + 24, true);
+        keyBlocksLen = mdxReadNumber(dv, keywordStart + 32, true);
+        keywordSummaryLen = 44;
+      } else {
+        numKeyBlocks = mdxReadNumber(dv, keywordStart, false);
+        numEntries = mdxReadNumber(dv, keywordStart + 4, false);
+        keyIndexDecompLen = 0;
+        keyIndexCompLen = mdxReadNumber(dv, keywordStart + 8, false);
+        keyBlocksLen = mdxReadNumber(dv, keywordStart + 12, false);
+        keywordSummaryLen = 16;
+      }
+      if (!numKeyBlocks || numKeyBlocks > 1000000 || numKeyBlocks * 16 > bytes.length) {
+        throw new Error('MDX 词条索引数量异常');
+      }
+
+      const keyIndexStart = keywordStart + keywordSummaryLen;
+      const keyIndexBytes = await readMdxBlock(bytes, keyIndexStart, keyIndexCompLen, keyIndexDecompLen || keyIndexCompLen, isV2, '词条索引');
+      const keyIndexScanner = createMdxScanner(keyIndexBytes, isV2, encoding);
+      const keyBlockInfos = [];
+      for (let i = 0; i < numKeyBlocks; i++) {
+        const entries = keyIndexScanner.num();
+        const firstLen = keyIndexScanner.short();
+        keyIndexScanner.textSized(firstLen);
+        const lastLen = keyIndexScanner.short();
+        keyIndexScanner.textSized(lastLen);
+        const compSize = keyIndexScanner.num();
+        const decompSize = keyIndexScanner.num();
+        keyBlockInfos.push({ entries, compSize, decompSize });
+      }
+
+      const keyBlocksStart = keyIndexStart + keyIndexCompLen;
+      const keys = [];
+      const offsets = [];
+      let blockStart = keyBlocksStart;
+      for (let i = 0; i < keyBlockInfos.length; i++) {
+        const info = keyBlockInfos[i];
+        const blockBytes = await readMdxBlock(bytes, blockStart, info.compSize, info.decompSize, isV2, `词条块 ${i + 1}`);
+        const scanner = createMdxScanner(blockBytes, isV2, encoding);
+        for (let j = 0; j < info.entries; j++) {
+          const recordOffset = scanner.num();
+          const key = scanner.text().replace(/\0/g, '').trim();
+          if (key) {
+            keys.push(key);
+            offsets.push(recordOffset);
+          }
+        }
+        blockStart += info.compSize;
+        if (onProgress) onProgress(i + 1, keyBlockInfos.length);
+        if (i % 8 === 7) await new Promise(r => setTimeout(r, 0));
+      }
+
+      const recordSummaryStart = keyBlocksStart + keyBlocksLen;
+      let numRecordBlocks, recordIndexLen, recordSummaryLen;
+      if (isV2) {
+        numRecordBlocks = mdxReadNumber(dv, recordSummaryStart, true);
+        recordIndexLen = mdxReadNumber(dv, recordSummaryStart + 16, true);
+        recordSummaryLen = 32;
+      } else {
+        numRecordBlocks = mdxReadNumber(dv, recordSummaryStart, false);
+        recordIndexLen = mdxReadNumber(dv, recordSummaryStart + 8, false);
+        recordSummaryLen = 16;
+      }
+      if (!numRecordBlocks || numRecordBlocks > 1000000) throw new Error('MDX 释义块数量异常');
+      const recordIndexStart = recordSummaryStart + recordSummaryLen;
+      const numberSize = mdxNumberSize(isV2);
+      const recordBlocks = [];
+      let dataStart = recordIndexStart + recordIndexLen;
+      let decompOffset = 0;
+      for (let i = 0; i < numRecordBlocks; i++) {
+        const pos = recordIndexStart + i * numberSize * 2;
+        const compSize = mdxReadNumber(dv, pos, isV2);
+        const decompSize = mdxReadNumber(dv, pos + numberSize, isV2);
+        recordBlocks.push({ start: dataStart, compSize, decompSize, decompOffset });
+        dataStart += compSize;
+        decompOffset += decompSize;
+      }
+
+      return {
+        type: 'mdx',
+        keys,
+        offsets,
+        recordBlocks,
+        v2: isV2,
+        title: attrs.Title || '',
+        entryCount: keys.length,
+        declaredEntries: numEntries
+      };
+    }
+
+    function parseStarDictIdx(bytes, offsetBits) {
+      const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      const keys = [];
+      const offsets = [];
+      const sizes = [];
+      const compressed = [];
+      const decoder = new TextDecoder('utf-8');
+      let pos = 0;
+      if (offsetBits === 64) {
+        while (pos < bytes.length) {
+          let end = pos;
+          while (end < bytes.length && bytes[end] !== 0) end++;
+          if (end >= bytes.length) break;
+          const key = decoder.decode(bytes.subarray(pos, end));
+          let offset = Number(dv.getBigUint64(end + 1));
+          const size = dv.getUint32(end + 9);
+          pos = end + 13;
+          let isCompressed = false;
+          if (offset >= 0x8000000000000000) {
+            isCompressed = true;
+            offset -= 0x8000000000000000;
+          }
+          if (key) { keys.push(key); offsets.push(offset); sizes.push(size); compressed.push(isCompressed); }
+        }
+        return { keys, offsets, sizes, compressed };
+      }
+      while (pos < bytes.length) {
+        let end = pos;
+        while (end < bytes.length && bytes[end] !== 0) end++;
+        if (end >= bytes.length) break;
+        const key = decoder.decode(bytes.subarray(pos, end));
+        let offset = dv.getUint32(end + 1);
+        const size = dv.getUint32(end + 5);
+        pos = end + 9;
+        let isCompressed = false;
+        if (offset & 0x80000000) {
+          isCompressed = true;
+          offset &= 0x7fffffff;
+        }
+        if (key) { keys.push(key); offsets.push(offset); sizes.push(size); compressed.push(isCompressed); }
+      }
+      return { keys, offsets, sizes, compressed };
+    }
+
+    function findRecordBlock(recordBlocks, offset) {
+      let lo = 0;
+      let hi = recordBlocks.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        if (recordBlocks[mid].decompOffset <= offset) lo = mid;
+        else hi = mid - 1;
+      }
+      return recordBlocks[lo];
+    }
+
+    async function readMdxEntry(meta, runtime, entryIdx) {
+      const index = runtime.index;
+      const buffer = await getDictFileBuffer(meta, runtime);
+      const bytes = new Uint8Array(buffer);
+      const offset = index.offsets[entryIdx];
+      const block = findRecordBlock(index.recordBlocks, offset);
+      let decoded = runtime.recordCache.get(block.start);
+      if (!decoded) {
+        decoded = await readMdxBlock(bytes, block.start, block.compSize, block.decompSize, index.v2, '释义块');
+        runtime.recordCache.set(block.start, decoded);
+        if (runtime.recordCache.size > 4) {
+          runtime.recordCache.delete(runtime.recordCache.keys().next().value);
+        }
+      }
+      const relative = offset - block.decompOffset;
+      if (relative < 0 || relative >= decoded.length) return '';
+      let end = decoded.indexOf(0, relative);
+      if (end < 0) end = decoded.length;
+      return sanitizeDefinitionHtml(new TextDecoder('utf-8').decode(decoded.subarray(relative, end)));
+    }
+
+    async function readStarDictEntry(meta, runtime, entryIdx) {
+      const index = runtime.index;
+      const buffer = await getDictFileBuffer(meta, runtime);
+      let bytes = new Uint8Array(buffer);
+      let slice = bytes.subarray(index.offsets[entryIdx], index.offsets[entryIdx] + index.sizes[entryIdx]);
+      if (index.compressed && index.compressed[entryIdx]) {
+        slice = await inflateGzip(slice);
+      }
+      let type = (index.sameType || '').slice(0, 1);
+      let body = slice;
+      if (!type && body.length) {
+        type = String.fromCharCode(body[0]);
+        body = body.subarray(1);
+      }
+      let text = new TextDecoder('utf-8').decode(body).replace(/\0+$/, '');
+      if (/[hxgwi]/i.test(type)) text = sanitizeDefinitionHtml(text);
+      else text = sanitizeDictionaryText(text);
+      return text;
+    }
+
+    async function readImportedEntry(meta, runtime, entryIdx, depth = 0) {
+      let text = meta.type === 'mdx'
+        ? await readMdxEntry(meta, runtime, entryIdx)
+        : await readStarDictEntry(meta, runtime, entryIdx);
+      if (/^@@@LINK=/i.test(text) && depth < 3) {
+        const target = normalizeDictTerm(text.slice(8));
+        const nextIdx = runtime.map.get(target);
+        if (nextIdx !== undefined) return readImportedEntry(meta, runtime, nextIdx, depth + 1);
+      }
+      return text;
+    }
+
+    async function lookupImportedDictionary(meta, terms) {
+      const runtime = await getImportedRuntime(meta);
+      const keys = runtime.index.keys;
+      for (const term of terms) {
+        const entryIdx = runtime.map.get(term);
+        if (entryIdx === undefined) continue;
+        const text = await readImportedEntry(meta, runtime, entryIdx);
+        if (!text) continue;
+        return {
+          word: String(keys[entryIdx]),
+          phonetic: '',
+          text,
+          forms: '',
+          source: meta.name,
+          note: ''
+        };
+      }
+      return null;
+    }
+
+    async function lookupDictionary(raw) {
+      const terms = lookupTerms(raw);
+      if (!terms.length) throw new Error('请选择一个英文单词或短语');
+      let lastError = null;
+      const installed = (await loadInstalledDicts()).filter(d => d.enabled !== false);
+      for (const meta of installed) {
+        try {
+          const hit = await lookupImportedDictionary(meta, terms);
+          if (hit) return hit;
+        } catch (err) {
+          lastError = err;
+        }
+      }
+      if (appSettings.dict?.builtinEnabled !== false) {
+        try {
+          const data = await loadBuiltinDictionary();
+          const hit = lookupBuiltinDictionary(data, terms);
+          if (hit) return hit;
+        } catch (err) {
+          lastError = err;
+        }
+      }
+      if (lastError && !installed.length && !builtinDict) throw lastError;
+      return null;
+    }
+
+    function setDictImportStatus(msg, isError = false) {
+      const el = document.getElementById('dict-import-status');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      el.className = isError
+        ? 'text-xs font-bold text-vermilion bg-vermilionBg/70 rounded-xl px-3 py-2'
+        : 'text-xs font-bold text-duoBlue bg-duoBlue/10 rounded-xl px-3 py-2';
+    }
+
+    async function persistDictMeta(meta) {
+      await idbPut('meta', meta.id, meta);
+      installedDictsCache = null;
+    }
+
+    async function importMdxDictionary(event) {
+      const file = event.target.files?.[0];
+      event.target.value = '';
+      if (!file) return;
+      try {
+        setDictImportStatus(`正在解析 ${file.name}（${(file.size / 1048576).toFixed(1)} MB）...`);
+        await new Promise(r => setTimeout(r, 40));
+        const buffer = await file.arrayBuffer();
+        const index = await parseMdxFile(buffer, (done, total) => {
+          if (done === total || done % 10 === 0) {
+            setDictImportStatus(`正在解析 ${file.name} 的词条索引：${Math.round(done / total * 100)}%`);
+          }
+        });
+        if (!index.keys.length) throw new Error('未从 MDX 中解析到任何词条');
+        const id = uid('dict');
+        const meta = {
+          id,
+          name: index.title || file.name.replace(/\.mdx$/i, ''),
+          type: 'mdx',
+          enabled: true,
+          order: Date.now(),
+          entryCount: index.keys.length,
+          size: file.size,
+          createdAt: Date.now(),
+          fileKey: id
+        };
+        setDictImportStatus('正在保存词典到浏览器...');
+        await idbPut('files', id, buffer);
+        await idbPut('index', id, index);
+        await persistDictMeta(meta);
+        renderInstalledDicts();
+        setDictImportStatus(`✓ 已导入「${meta.name}」，共 ${meta.entryCount.toLocaleString()} 个词条`);
+        showToast('MDX 词典导入成功', 'success');
+      } catch (err) {
+        setDictImportStatus(`导入失败：${err.message}`, true);
+        showToast('MDX 词典导入失败', 'error');
+      }
+    }
+
+    function groupStarDictFiles(files) {
+      const groups = new Map();
+      files.forEach(file => {
+        const match = file.name.match(/^(.*?)(\.idx\.gz|\.dict\.dz|\.syn|\.ifo|\.idx|\.dict)$/i);
+        if (!match) return;
+        const base = match[1];
+        const ext = match[2].toLowerCase();
+        if (!groups.has(base)) groups.set(base, {});
+        groups.get(base)[ext] = file;
+      });
+      return groups;
+    }
+
+    async function importOneStarDict(base, group) {
+      const idxFile = group['.idx'] || group['.idx.gz'];
+      const dictFile = group['.dict'] || group['.dict.dz'];
+      if (!idxFile || !dictFile) throw new Error(`「${base}」需要同时选择 .idx / .idx.gz 与 .dict / .dict.dz`);
+      const info = {};
+      if (group['.ifo']) {
+        const text = await group['.ifo'].text();
+        text.split(/\r?\n/).forEach(line => {
+          const eq = line.indexOf('=');
+          if (eq > 0) info[line.slice(0, eq).trim()] = line.slice(eq + 1).trim();
+        });
+      }
+      setDictImportStatus(`正在读取 ${base} 的索引...`);
+      let idxBytes = new Uint8Array(await idxFile.arrayBuffer());
+      if (group['.idx.gz']) idxBytes = await inflateGzip(idxBytes);
+      const idx = parseStarDictIdx(idxBytes, parseInt(info.idxoffsetbits, 10) || 32);
+      if (!idx.keys.length) throw new Error(`「${base}」的索引为空`);
+      setDictImportStatus(`正在读取 ${base} 的释义数据...`);
+      let dictBytes = new Uint8Array(await dictFile.arrayBuffer());
+      if (group['.dict.dz']) dictBytes = await inflateGzip(dictBytes);
+      if (!dictBytes.length) throw new Error(`「${base}」的释义数据为空`);
+
+      const id = uid('dict');
+      const meta = {
+        id,
+        name: info.bookname || base,
+        type: 'stardict',
+        enabled: true,
+        order: Date.now(),
+        entryCount: idx.keys.length,
+        size: idxFile.size + dictFile.size,
+        createdAt: Date.now(),
+        fileKey: id
+      };
+      const index = {
+        id,
+        keys: idx.keys,
+        offsets: idx.offsets,
+        sizes: idx.sizes,
+        compressed: idx.compressed,
+        sameType: info.sametypesequence || ''
+      };
+      setDictImportStatus(`正在保存「${meta.name}」到浏览器...`);
+      await idbPut('files', id, dictBytes.buffer.slice(dictBytes.byteOffset, dictBytes.byteOffset + dictBytes.byteLength));
+      await idbPut('index', id, index);
+      await persistDictMeta(meta);
+      return meta;
+    }
+
+    async function importStarDictFiles(event) {
+      const files = Array.from(event.target.files || []);
+      event.target.value = '';
+      if (!files.length) return;
+      const groups = groupStarDictFiles(files);
+      if (!groups.size) {
+        showToast('请选择 StarDict 的 .ifo/.idx/.dict 文件', 'error');
+        return;
+      }
+      let imported = 0;
+      for (const [base, group] of groups) {
+        try {
+          const meta = await importOneStarDict(base, group);
+          imported++;
+          setDictImportStatus(`✓ 已导入「${meta.name}」，共 ${meta.entryCount.toLocaleString()} 个词条`);
+        } catch (err) {
+          setDictImportStatus(`导入「${base}」失败：${err.message}`, true);
+        }
+      }
+      renderInstalledDicts();
+      if (imported) showToast(`成功导入 ${imported} 部 StarDict 词典`, 'success');
+    }
+
+    async function toggleInstalledDict(id, enabled) {
+      const list = await loadInstalledDicts();
+      const meta = list.find(d => d.id === id);
+      if (!meta) return;
+      meta.enabled = enabled;
+      await persistDictMeta(meta);
+      showToast(enabled ? `已启用「${meta.name}」` : `已停用「${meta.name}」`, 'info');
+    }
+
+    async function moveInstalledDict(id, delta) {
+      const list = await loadInstalledDicts(true);
+      const idx = list.findIndex(d => d.id === id);
+      const target = idx + delta;
+      if (idx < 0 || target < 0 || target >= list.length) return;
+      const a = list[idx];
+      const b = list[target];
+      const tmp = a.order || 0;
+      a.order = b.order || 0;
+      b.order = tmp;
+      if (a.order === b.order) {
+        list.forEach((d, i) => { d.order = i + 1; });
+      }
+      await persistDictMeta(a);
+      await persistDictMeta(b);
+      installedDictsCache = null;
+      renderInstalledDicts();
+    }
+
+    async function deleteInstalledDict(id) {
+      const list = await loadInstalledDicts();
+      const meta = list.find(d => d.id === id);
+      if (!meta) return;
+      openConfirmModal({
+        title: `删除词典「${meta.name}」？`,
+        desc: '词典文件与索引会从当前浏览器的 IndexedDB 中移除，原始文件不会被修改。',
+        okText: '确认删除',
+        onConfirm: async () => {
+          try {
+            await idbDel('meta', id);
+            await idbDel('index', id);
+            await idbDel('files', meta.fileKey || id);
+            dictRuntime.delete(id);
+            installedDictsCache = null;
+            renderInstalledDicts();
+            showToast('已删除该词典', 'info');
+          } catch (err) {
+            showToast(`删除失败：${err.message}`, 'error');
+          }
+        }
+      });
+    }
+
+    function formatFileSize(bytes) {
+      const n = Number(bytes) || 0;
+      if (n >= 1048576) return `${(n / 1048576).toFixed(1)} MB`;
+      if (n >= 1024) return `${(n / 1024).toFixed(0)} KB`;
+      return `${n} B`;
+    }
+
+    async function renderInstalledDicts() {
+      const wrap = document.getElementById('dict-installed-list');
+      updateBuiltinDictStatus();
+      if (!wrap) return;
+      try {
+        const list = await loadInstalledDicts(true);
+        if (!list.length) {
+          wrap.innerHTML = '<div class="text-xs text-muted">尚未导入额外词典。导入后会按下方顺序查词。</div>';
+          return;
+        }
+        wrap.innerHTML = list.map((d, i) => `
+          <div class="flex items-center gap-2 p-2.5 rounded-xl bg-paper/70 border border-line">
+            <input type="checkbox" ${d.enabled !== false ? 'checked' : ''} onchange="toggleInstalledDict('${escapeHtml(d.id)}', this.checked)" class="w-4 h-4 accent-ink shrink-0" />
+            <div class="flex-1 min-w-0">
+              <div class="text-xs font-bold text-ink truncate">${escapeHtml(d.name)}</div>
+              <div class="text-[10px] text-muted">${d.type === 'mdx' ? 'MDX' : 'StarDict'} · ${Number(d.entryCount || 0).toLocaleString()} 词条 · ${formatFileSize(d.size)}</div>
+            </div>
+            <button onclick="moveInstalledDict('${escapeHtml(d.id)}', -1)" ${i === 0 ? 'disabled' : ''}
+              class="w-7 h-7 rounded-lg border border-line bg-card text-xs text-muted hover:text-ink disabled:opacity-30 shrink-0">↑</button>
+            <button onclick="moveInstalledDict('${escapeHtml(d.id)}', 1)" ${i === list.length - 1 ? 'disabled' : ''}
+              class="w-7 h-7 rounded-lg border border-line bg-card text-xs text-muted hover:text-ink disabled:opacity-30 shrink-0">↓</button>
+            <button onclick="deleteInstalledDict('${escapeHtml(d.id)}')"
+              class="px-2 h-7 rounded-lg text-[10px] font-bold text-vermilion hover:bg-vermilionBg shrink-0">删除</button>
+          </div>
+        `).join('');
+      } catch (err) {
+        wrap.innerHTML = `<div class="text-xs text-vermilion">读取词典列表失败：${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    function closeDictPopover() {
+      document.getElementById('dict-popover')?.classList.add('hidden');
+    }
+
+    function toolbarLookupDict() {
+      const text = pendingSelectionText;
+      if (!text) return;
+      const tbRect = document.getElementById('floating-toolbar').getBoundingClientRect();
+      dictLookupParaIdx = pendingSelectionParaIdx ?? currentParaIdx;
+      hideFloatingToolbar();
+      window.getSelection()?.removeAllRanges();
+      openDictPopover(text, tbRect);
+    }
+
+    async function openDictPopover(rawText, anchorRect) {
+      const pop = document.getElementById('dict-popover');
+      const resultEl = document.getElementById('dict-result');
+      const formsEl = document.getElementById('dict-forms');
+      const sourceEl = document.getElementById('dict-source-tag');
+      const wordEl = document.getElementById('dict-word');
+      const phoneticEl = document.getElementById('dict-phonetic');
+      const loadingEl = document.getElementById('dict-loading');
+      const loadingText = document.getElementById('dict-loading-text');
+      if (!pop || !resultEl) return;
+
+      dictLookupResult = null;
+      wordEl.textContent = rawText.trim();
+      phoneticEl.textContent = '';
+      sourceEl.classList.add('hidden');
+      formsEl.classList.add('hidden');
+      resultEl.textContent = '';
+      loadingText.textContent = '正在载入离线词典...';
+      loadingEl.classList.remove('hidden');
+
+      pop.classList.remove('hidden');
+      const popWidth = pop.offsetWidth || 360;
+      const popHeight = pop.offsetHeight || 300;
+      const left = Math.max(10, Math.min(window.innerWidth - popWidth - 10, (anchorRect?.left || 20)));
+      let top = (anchorRect?.bottom || 120) + 8;
+      if (top + popHeight > window.innerHeight - 10) {
+        top = Math.max(60, (anchorRect?.top || 120) - popHeight - 8);
+      }
+      pop.style.left = `${left}px`;
+      pop.style.top = `${top}px`;
+
+      try {
+        const hit = await lookupDictionary(rawText);
+        loadingEl.classList.add('hidden');
+        if (!hit) {
+          resultEl.innerHTML = `<span class="text-muted">未在离线词典中找到「${escapeHtml(rawText.trim())}」。</span>`;
+          return;
+        }
+        dictLookupResult = hit;
+        wordEl.textContent = hit.word;
+        phoneticEl.textContent = hit.phonetic ? `/${hit.phonetic}/` : '';
+        sourceEl.textContent = hit.source;
+        sourceEl.classList.remove('hidden');
+        const note = hit.note ? `${hit.note}\n\n` : '';
+        resultEl.textContent = note + (hit.text || '（该词典未提供释义）');
+        if (hit.forms) {
+          formsEl.textContent = hit.forms;
+          formsEl.classList.remove('hidden');
+        }
+      } catch (err) {
+        loadingEl.classList.add('hidden');
+        resultEl.innerHTML = `<span class="text-vermilion">${escapeHtml(err.message)}</span>`;
+      }
+    }
+
+    function readDictWord() {
+      if (!dictLookupResult) return;
+      speakText(dictLookupResult.word).catch(err => showToast(`朗读失败：${err.message}`, 'error'));
+    }
+
+    function saveDictToNote() {
+      if (!dictLookupResult) return;
+      const hit = dictLookupResult;
+      createNoteCard({
+        quote: hit.word,
+        paraIdx: appSettings.noteMode.autoAttachContext ? (dictLookupParaIdx ?? currentParaIdx) : null,
+        stdTrans: hit.text,
+        note: [hit.phonetic ? `/${hit.phonetic}/` : '', hit.forms].filter(Boolean).join('\n'),
+        color: 'emerald'
+      });
+      closeDictPopover();
+      switchRightTab('notes');
+      if (window.innerWidth < 768) switchMobileTab('sidebar');
+      showToast('词典释义已存入笔记', 'success');
     }
 
     // =========================================================================
@@ -4904,13 +6299,15 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
 
     function switchSettingsTab(tab) {
       currentSettingsTab = tab;
-      ['ai', 'global', 'note', 'syntax', 'bottom', 'data'].forEach(t => {
+      ['ai', 'tts', 'dict', 'global', 'note', 'syntax', 'bottom', 'data'].forEach(t => {
         document.getElementById(`set-panel-${t}`).classList.toggle('hidden', t !== tab);
         document.getElementById(`set-nav-${t}`).className = t === tab
           ? 'px-3 py-2 rounded-xl text-left text-xs font-semibold bg-ink text-paper whitespace-nowrap transition-all'
           : 'px-3 py-2 rounded-xl text-left text-xs font-medium text-muted hover:bg-paperDark hover:text-ink whitespace-nowrap transition-all';
       });
       if (tab === 'data') updateDataBackupStats();
+      if (tab === 'dict') renderInstalledDicts();
+      if (tab === 'tts') refreshTtsVoices(false);
     }
 
     function updateSetting(section, key, value) {
@@ -5173,6 +6570,32 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
       document.getElementById('cfg-pure-tb').checked = !!s.pureMode.allowSelectionToolbar;
       document.getElementById('cfg-bot-strict').value = s.bottom.strictness;
       document.getElementById('cfg-bot-hidefull').checked = !!s.bottom.collapseFullTrans;
+
+      const tts = s.tts || DEFAULT_SETTINGS.tts;
+      const mini = tts.minimax || DEFAULT_SETTINGS.tts.minimax;
+      document.getElementById('cfg-tts-provider').value = tts.provider || 'browser';
+      document.getElementById('cfg-tts-rate').value = tts.rate ?? 1;
+      document.getElementById('cfg-tts-rate-val').textContent = `${Number(tts.rate ?? 1).toFixed(2)}×`;
+      refreshTtsVoices(false);
+      document.getElementById('cfg-minimax-key').value = mini.apiKey || '';
+      document.getElementById('cfg-minimax-group').value = mini.groupId || '';
+      document.getElementById('cfg-minimax-voice').value = mini.voiceId || '';
+      document.getElementById('cfg-minimax-model').value = mini.model || 'speech-02-hd';
+      document.getElementById('cfg-minimax-speed').value = mini.speed ?? 1;
+      document.getElementById('cfg-minimax-base').value = mini.baseUrl || '';
+      toggleTtsProviderUI();
+
+      const tr = s.translate || DEFAULT_SETTINGS.translate;
+      const niu = tr.niutrans || DEFAULT_SETTINGS.translate.niutrans;
+      document.getElementById('cfg-trans-provider').value = tr.provider || 'ai';
+      document.getElementById('cfg-niutrans-key').value = niu.apiKey || '';
+      document.getElementById('cfg-niutrans-from').value = niu.from || 'en';
+      document.getElementById('cfg-niutrans-to').value = niu.to || 'zh';
+      document.getElementById('cfg-niutrans-base').value = niu.baseUrl || '';
+      toggleTranslateProviderUI();
+
+      document.getElementById('cfg-dict-builtin').checked = s.dict?.builtinEnabled !== false;
+      updateBuiltinDictStatus();
       updateDataBackupStats();
     }
 
@@ -5193,6 +6616,10 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
       const settingsCopy = JSON.parse(JSON.stringify(appSettings));
       if (!includeKeys && settingsCopy.ai?.profiles) {
         settingsCopy.ai.profiles.forEach(p => { p.apiKey = ''; });
+      }
+      if (!includeKeys) {
+        if (settingsCopy.tts?.minimax) settingsCopy.tts.minimax.apiKey = '';
+        if (settingsCopy.translate?.niutrans) settingsCopy.translate.niutrans.apiKey = '';
       }
       const payload = {
         app: 'ReadCheck',
@@ -6096,6 +7523,12 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
         setupSelectionListeners();
         setupResizersAndShortcuts();
         initFocusInteraction();
+
+        if ('speechSynthesis' in window) {
+          speechSynthesis.onvoiceschanged = () => refreshTtsVoices(false);
+          setTimeout(() => refreshTtsVoices(false), 300);
+        }
+        loadInstalledDicts().catch(() => {});
       } catch (err) {
         console.error('Init failed:', err);
       }
