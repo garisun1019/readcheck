@@ -306,6 +306,33 @@
       line-height: var(--reader-line-height);
     }
 
+    /* Focus reading mode: only the paragraph nearest the viewport center stays in full ink */
+    #paragraph-stage.focus-mode {
+      background: transparent;
+      border: 0;
+      box-shadow: none;
+    }
+    .focus-spacer { height: 42vh; }
+    .focus-para {
+      padding: 14px 0;
+      color: var(--text-muted);
+      opacity: 0.42;
+      cursor: pointer;
+      transition: opacity 0.25s ease, color 0.25s ease;
+    }
+    .focus-para.is-focus {
+      color: var(--text-ink);
+      opacity: 1;
+    }
+    .focus-para:hover:not(.is-focus) { opacity: 0.7; }
+    .reader-inline-img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 14px auto 4px;
+      border-radius: 12px;
+    }
+
     /* Cornell Resizers */
     .resizer-v {
       width: 7px;
@@ -628,6 +655,25 @@
       #toast-container { top: 104px; }
     }
 
+    /* Keep the whole workspace reachable (outer page scroll) on short desktop windows */
+    @media (min-width: 768px) {
+      body {
+        height: auto !important;
+        min-height: 100vh;
+        overflow-y: auto !important;
+      }
+      #workspace-root {
+        height: calc(100vh - 64px);
+        min-height: 720px;
+        flex: 0 0 auto;
+      }
+    }
+    @media (min-width: 768px) and (max-width: 1279px) {
+      #workspace-root {
+        height: calc(100vh - 98px);
+      }
+    }
+
     /* Mobile & Tablet Responsive Layout */
     @media (max-width: 767px) {
       #resizer-v, #resizer-h { display: none !important; }
@@ -767,8 +813,8 @@
 
         <!-- Reader Sub-toolbar: Modes + Chunky Duolingo Progress Bar -->
         <div class="shrink-0 px-3.5 sm:px-6 py-2.5 border-b-2 border-line bg-surface flex flex-wrap items-center justify-between gap-3">
-          <!-- 3 Reading Modes -->
-          <div class="inline-flex items-center p-1 rounded-2xl bg-paperDark border-2 border-line gap-1">
+          <!-- 4 Reading Modes -->
+          <div class="inline-flex flex-wrap items-center p-1 rounded-2xl bg-paperDark border-2 border-line gap-1">
             <button id="mode-btn-note" onclick="playDuoSound('click'); setReadingMode('note')"
               class="px-3 py-1 rounded-xl text-xs font-extrabold transition-all">
               📝 笔记模式
@@ -780,6 +826,10 @@
             <button id="mode-btn-pure" onclick="playDuoSound('click'); setReadingMode('pure')"
               class="px-3 py-1 rounded-xl text-xs font-extrabold transition-all">
               📖 纯净阅读
+            </button>
+            <button id="mode-btn-focus" onclick="playDuoSound('click'); setReadingMode('focus')"
+              class="px-3 py-1 rounded-xl text-xs font-extrabold transition-all">
+              🎯 聚焦模式
             </button>
           </div>
 
@@ -2113,12 +2163,14 @@
 
     let currentArticleId = null;
     let currentParaIdx = 0;
-    let readingMode = 'note'; // 'note' | 'syntax' | 'pure'
+    let readingMode = 'note'; // 'note' | 'syntax' | 'pure' | 'focus'
     let rightTab = 'notes';   // 'notes' | 'summary'
     let mobileTab = 'reader'; // 'reader' | 'sidebar' | 'bottom'
     let bottomCollapsed = false;
     let lastBottomHeight = 290;
     let pendingSelectionText = '';
+    let pendingSelectionParaIdx = null;
+    let pendingUrlImport = null;
     let popoverContext = { quote: '', translation: '', unclearParts: [], noteId: null };
     let currentDiagnosis = null;
     let qaHistory = [];
@@ -2562,7 +2614,7 @@
 
     function setReadingMode(mode) {
       readingMode = mode;
-      ['note', 'syntax', 'pure'].forEach(m => {
+      ['note', 'syntax', 'pure', 'focus'].forEach(m => {
         const btn = document.getElementById(`mode-btn-${m}`);
         if (!btn) return;
         btn.className = m === mode
@@ -2570,6 +2622,10 @@
           : 'px-3 py-1 rounded-xl text-xs font-bold text-muted hover:text-ink transition-all';
       });
       document.getElementById('syntax-legend-bar').classList.toggle('hidden', mode !== 'syntax');
+      if (mode !== 'focus') {
+        const scroller = document.getElementById('reader-scroll-container');
+        if (scroller) scroller.scrollTop = 0;
+      }
       renderReader();
       if (mode === 'syntax') {
         const key = `${currentArticleId}::${currentParaIdx}`;
@@ -2579,9 +2635,31 @@
       }
     }
 
+    function updateReaderProgress(art) {
+      document.getElementById('para-counter').textContent = `${currentParaIdx + 1} / ${art.paragraphs.length}`;
+      document.getElementById('btn-prev-para').disabled = currentParaIdx === 0;
+      document.getElementById('btn-next-para').disabled = currentParaIdx >= art.paragraphs.length - 1;
+
+      // Update Duolingo Glossy Progress Bar
+      const pct = Math.max(8, Math.round(((currentParaIdx + 1) / Math.max(1, art.paragraphs.length)) * 100));
+      const fillEl = document.getElementById('duo-progress-fill');
+      if (fillEl) fillEl.style.width = `${pct}%`;
+
+      // Dots
+      const dotsEl = document.getElementById('para-dots');
+      dotsEl.innerHTML = art.paragraphs.slice(0, 18).map((_, idx) => `
+        <button onclick="playDuoSound('click'); jumpToParagraph(${idx})" title="第 ${idx + 1} 段"
+          class="h-2 rounded-full transition-all ${idx === currentParaIdx ? 'w-6 bg-duoGreen' : 'w-2 bg-line hover:bg-duoBlue'}"></button>
+      `).join('');
+    }
+
     function navigateParagraph(delta) {
       const art = getCurrentArticle();
       if (!art) return;
+      if (readingMode === 'focus') {
+        focusParagraph(currentParaIdx + delta, true);
+        return;
+      }
       const next = currentParaIdx + delta;
       if (next < 0 || next >= art.paragraphs.length) return;
       currentParaIdx = next;
@@ -2608,8 +2686,104 @@
     function jumpToParagraph(idx) {
       const art = getCurrentArticle();
       if (!art || idx < 0 || idx >= art.paragraphs.length) return;
+      if (readingMode === 'focus') {
+        focusParagraph(idx, true);
+        return;
+      }
       currentParaIdx = idx;
       renderReader();
+    }
+
+    let focusScrollLockUntil = 0;
+    let focusScrollRaf = null;
+    let focusRenderToken = 0;
+    let focusUserInteracted = false;
+
+    function imagesHtmlFor(art, idx) {
+      return (art.images || [])
+        .filter(img => img && img.paraIdx === idx && /^https?:\/\//i.test(img.src || ''))
+        .map(img => `<img src="${escapeHtml(img.src)}" alt="${escapeHtml(img.alt || '')}" loading="lazy" referrerpolicy="no-referrer" class="reader-inline-img">`)
+        .join('');
+    }
+
+    function renderFocusParagraphs(art) {
+      return '<div class="focus-spacer" aria-hidden="true"></div>' +
+        art.paragraphs.map((p, idx) => `
+          <div class="focus-para${idx === currentParaIdx ? ' is-focus' : ''}" data-idx="${idx}">${escapeHtml(p)}${imagesHtmlFor(art, idx)}</div>
+        `).join('') +
+        '<div class="focus-spacer" aria-hidden="true"></div>';
+    }
+
+    function updateFocusClasses() {
+      document.querySelectorAll('#paragraph-stage .focus-para').forEach(el => {
+        el.classList.toggle('is-focus', Number(el.dataset.idx) === currentParaIdx);
+      });
+    }
+
+    function scrollFocusTo(idx, smooth) {
+      const scroller = document.getElementById('reader-scroll-container');
+      const stage = document.getElementById('paragraph-stage');
+      const el = stage.querySelector(`.focus-para[data-idx="${idx}"]`);
+      if (!el) return;
+      const sr = scroller.getBoundingClientRect();
+      const er = el.getBoundingClientRect();
+      const delta = (er.top + er.height / 2) - (sr.top + sr.height / 2);
+      if (smooth) focusScrollLockUntil = Date.now() + 650;
+      scroller.scrollTo({ top: scroller.scrollTop + delta, behavior: smooth ? 'smooth' : 'auto' });
+    }
+
+    function focusParagraph(idx, smooth = false) {
+      const art = getCurrentArticle();
+      if (!art || idx < 0 || idx >= art.paragraphs.length) return;
+      currentParaIdx = idx;
+      updateFocusClasses();
+      updateReaderProgress(art);
+      if (smooth) scrollFocusTo(idx, true);
+    }
+
+    function updateFocusFromScroll() {
+      if (readingMode !== 'focus' || Date.now() < focusScrollLockUntil) return;
+      const stage = document.getElementById('paragraph-stage');
+      const scroller = document.getElementById('reader-scroll-container');
+      const paras = stage.querySelectorAll('.focus-para');
+      if (!paras.length) return;
+      const sr = scroller.getBoundingClientRect();
+      const centerY = sr.top + sr.height / 2;
+      let bestIdx = currentParaIdx;
+      let bestDist = Infinity;
+      paras.forEach(el => {
+        const r = el.getBoundingClientRect();
+        const dist = Math.abs((r.top + r.height / 2) - centerY);
+        if (dist < bestDist) { bestDist = dist; bestIdx = Number(el.dataset.idx); }
+      });
+      if (bestIdx !== currentParaIdx) focusParagraph(bestIdx, false);
+    }
+
+    function handleFocusScroll() {
+      if (readingMode !== 'focus' || focusScrollRaf) return;
+      focusScrollRaf = requestAnimationFrame(() => {
+        focusScrollRaf = null;
+        updateFocusFromScroll();
+      });
+    }
+
+    function initFocusInteraction() {
+      const scroller = document.getElementById('reader-scroll-container');
+      scroller.addEventListener('scroll', handleFocusScroll, { passive: true });
+      ['wheel', 'touchstart', 'pointerdown'].forEach(evt => {
+        scroller.addEventListener(evt, () => { focusUserInteracted = true; }, { passive: true });
+      });
+      document.addEventListener('keydown', () => { focusUserInteracted = true; }, { passive: true });
+      document.getElementById('paragraph-stage').addEventListener('click', (e) => {
+        if (readingMode !== 'focus') return;
+        const p = e.target.closest('.focus-para');
+        if (!p) return;
+        const idx = Number(p.dataset.idx);
+        focusParagraph(idx, false);
+        setTimeout(() => {
+          if (!window.getSelection()?.toString().trim()) scrollFocusTo(idx, true);
+        }, 220);
+      });
     }
 
     function renderReader() {
@@ -2619,25 +2793,36 @@
 
       document.getElementById('reader-article-title').textContent = art.title;
       document.getElementById('reader-article-source').textContent = art.source || '用户导入';
-      document.getElementById('para-counter').textContent = `${currentParaIdx + 1} / ${art.paragraphs.length}`;
-      document.getElementById('btn-prev-para').disabled = currentParaIdx === 0;
-      document.getElementById('btn-next-para').disabled = currentParaIdx >= art.paragraphs.length - 1;
-
-      // Update Duolingo Glossy Progress Bar
-      const pct = Math.max(8, Math.round(((currentParaIdx + 1) / Math.max(1, art.paragraphs.length)) * 100));
-      const fillEl = document.getElementById('duo-progress-fill');
-      if (fillEl) fillEl.style.width = `${pct}%`;
-
-      // Dots
-      const dotsEl = document.getElementById('para-dots');
-      dotsEl.innerHTML = art.paragraphs.slice(0, 18).map((_, idx) => `
-        <button onclick="playDuoSound('click'); jumpToParagraph(${idx})" title="第 ${idx + 1} 段"
-          class="h-2 rounded-full transition-all ${idx === currentParaIdx ? 'w-6 bg-duoGreen' : 'w-2 bg-line hover:bg-duoBlue'}"></button>
-      `).join('');
+      updateReaderProgress(art);
 
       const stage = document.getElementById('paragraph-stage');
       stage.setAttribute('data-syntax-style', appSettings.syntaxMode.style || 'block');
+      stage.classList.toggle('focus-mode', readingMode === 'focus');
       const text = art.paragraphs[currentParaIdx] || '';
+
+      if (readingMode === 'focus') {
+        stage.innerHTML = renderFocusParagraphs(art);
+        const token = ++focusRenderToken;
+        focusUserInteracted = false;
+        const recenter = () => {
+          if (readingMode !== 'focus' || token !== focusRenderToken || focusUserInteracted) return;
+          const scroller = document.getElementById('reader-scroll-container');
+          const el = stage.querySelector(`.focus-para[data-idx="${currentParaIdx}"]`);
+          if (!el) return;
+          const sr = scroller.getBoundingClientRect();
+          const er = el.getBoundingClientRect();
+          if (Math.abs((er.top + er.height / 2) - (sr.top + sr.height / 2)) > 24) {
+            scrollFocusTo(currentParaIdx, false);
+          }
+        };
+        requestAnimationFrame(() => {
+          scrollFocusTo(currentParaIdx, false);
+          updateFocusFromScroll();
+        });
+        setTimeout(recenter, 450);
+        if (document.fonts?.ready) document.fonts.ready.then(() => setTimeout(recenter, 0));
+        return;
+      }
 
       if (readingMode === 'syntax') {
         const key = `${art.id}::${currentParaIdx}`;
@@ -2656,7 +2841,7 @@
             }
             const roleNames = { main: '主干', clause: '从句', modifier: '修饰成分', idiom: '固定搭配 / 熟词僻义' };
             return `<span class="syn-chunk syn-${role}" data-role="${escapeHtml(roleNames[role] || role)}" data-note="${escapeHtml(ch.note || '')}">${escapeHtml(ch.text)}</span>`;
-          }).join('');
+          }).join('') + imagesHtmlFor(art, currentParaIdx);
           attachSyntaxTooltips();
           return;
         }
@@ -2686,12 +2871,12 @@
           stage.innerHTML = tokens.map(t => t.note
             ? `<span class="hl-note-${t.note.color || 'amber'}" onclick="focusNoteCard('${escapeHtml(t.note.id)}')" title="点击定位右侧笔记">${escapeHtml(t.text)}</span>`
             : escapeHtml(t.text)
-          ).join('');
+          ).join('') + imagesHtmlFor(art, currentParaIdx);
           return;
         }
       }
 
-      stage.textContent = text;
+      stage.innerHTML = escapeHtml(text) + imagesHtmlFor(art, currentParaIdx);
     }
 
     function attachSyntaxTooltips() {
@@ -2797,10 +2982,13 @@
       const stage = document.getElementById('paragraph-stage');
 
       // Double-click sentence in reader -> send to bottom translation box
-      stage.addEventListener('dblclick', () => {
+      stage.addEventListener('dblclick', (e) => {
         const sel = window.getSelection();
         if (!sel || !stage.contains(sel.anchorNode)) return;
-        const fullText = getCurrentParagraphText();
+        const focusPara = e.target.closest('.focus-para');
+        const fullText = focusPara
+          ? (getCurrentArticle()?.paragraphs?.[Number(focusPara.dataset.idx)] || '')
+          : getCurrentParagraphText();
         const word = sel.toString().trim();
         if (!word) return;
         const sentences = fullText.match(/[^.!?]+[.!?]+["']?|[^.!?]+$/g) || [fullText];
@@ -2821,6 +3009,8 @@
           return;
         }
         pendingSelectionText = text;
+        pendingSelectionParaIdx = sel.anchorNode.parentElement?.closest?.('.focus-para')?.dataset?.idx;
+        pendingSelectionParaIdx = pendingSelectionParaIdx === undefined ? null : Number(pendingSelectionParaIdx);
         if (sel.rangeCount > 0) {
           const rect = sel.getRangeAt(0).getBoundingClientRect();
           if (rect.width > 0 || rect.height > 0) showFloatingToolbar(rect);
@@ -2864,7 +3054,7 @@
       if (!text) return;
       const card = createNoteCard({
         quote: text,
-        paraIdx: appSettings.noteMode.autoAttachContext ? currentParaIdx : null,
+        paraIdx: appSettings.noteMode.autoAttachContext ? (pendingSelectionParaIdx ?? currentParaIdx) : null,
         color: appSettings.noteMode.defaultColor || 'amber'
       });
       switchRightTab('notes');
@@ -2998,7 +3188,7 @@
       if (!card) {
         card = createNoteCard({
           quote: popoverContext.quote,
-          paraIdx: appSettings.noteMode.autoAttachContext ? currentParaIdx : null,
+          paraIdx: appSettings.noteMode.autoAttachContext ? (pendingSelectionParaIdx ?? currentParaIdx) : null,
           stdTrans: popoverContext.translation,
           unclearParts: [...popoverContext.unclearParts],
           note: '',
@@ -4020,6 +4210,7 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
 
     function switchImportTab(tab) {
       currentImportTab = tab;
+      if (tab !== 'url') pendingUrlImport = null;
       const isBatch = tab === 'batch';
       document.getElementById('imp-single-wrap').classList.toggle('hidden', isBatch);
       document.getElementById('imp-panel-batch').classList.toggle('hidden', !isBatch);
@@ -4036,9 +4227,256 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
       });
     }
 
+    function decodeHtmlEntities(text) {
+      return (text || '')
+        .replace(/&nbsp;/gi, ' ')
+        .replace(/&amp;/gi, '&')
+        .replace(/&lt;/gi, '<')
+        .replace(/&gt;/gi, '>')
+        .replace(/&quot;/gi, '"')
+        .replace(/&#39;|&#x27;/gi, "'")
+        .replace(/&mdash;/gi, '—')
+        .replace(/&ndash;/gi, '–')
+        .replace(/&hellip;/gi, '…')
+        .replace(/&rsquo;/gi, '’')
+        .replace(/&lsquo;/gi, '‘')
+        .replace(/&ldquo;/gi, '“')
+        .replace(/&rdquo;/gi, '”');
+    }
+
+    function stripInlineMarkup(text) {
+      return decodeHtmlEntities(text || '')
+        .replace(/!\[([^\]]*)\]\(\s*[^)]*\)/g, ' ')
+        .replace(/\[\]\([^)]*\)/g, ' ')
+        .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+        .replace(/<img\b[^>]*>/gi, ' ')
+        .replace(/<br\s*\/?>/gi, ' ')
+        .replace(/<\/?[a-z][^>]*>/gi, ' ')
+        .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+        .replace(/^\s*>\s?/gm, '')
+        .replace(/^\s*[-*+]\s+/gm, '')
+        .replace(/[*_~`|]+/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function normalizeUrlMaybe(raw, base) {
+      if (!raw) return '';
+      const src = String(raw).trim();
+      if (!src || /^(data:|javascript:|about:)/i.test(src)) return '';
+      try {
+        const u = new URL(src, base || undefined);
+        return /^https?:$/i.test(u.protocol) ? u.href : '';
+      } catch {
+        return '';
+      }
+    }
+
+    function getHtmlAttr(tag, name) {
+      const re = new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i');
+      const m = (tag || '').match(re);
+      return m ? (m[1] ?? m[2] ?? m[3] ?? '').trim() : '';
+    }
+
+    function isJunkText(text) {
+      const t = (text || '').trim();
+      if (!t || t.length > 500) return false;
+      if (/subscribe\s+sign\s+in/i.test(t)) return true;
+      if (/^(sign in|log in|create account|share|listen|read more|view comments?|leave a comment|discussion)\b/i.test(t)) return true;
+      if (t.length < 200 && /^[^.!?]{0,80}?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2},\s+\d{4}\b/i.test(t)) return true;
+      if (t.length < 250 && /credit\s*:/i.test(t)) return true;
+      if (/^image\s+\d+/i.test(t)) return true;
+      if (/^[\d,.\s%$]+$/.test(t)) return true;
+      return false;
+    }
+
+    function isTinyImage(src, alt) {
+      if (/\.(svg|ico)(\?|$)/i.test(src)) return true;
+      if (/favicon|sprite/i.test(src)) return true;
+      if (/avatar|profile photo|site logo|substack post/i.test(alt || '')) return true;
+      const dims = Array.from(src.matchAll(/[\/,]([wh])_(\d+)/gi)).map(m => Number(m[2]));
+      return dims.length > 0 && Math.max(...dims) <= 120;
+    }
+
+    function extractBlockImages(block, baseUrl) {
+      const images = [];
+      const push = (rawSrc, alt) => {
+        const src = normalizeUrlMaybe(rawSrc, baseUrl);
+        if (src && !isTinyImage(src, alt)) images.push({ src, alt: (alt || '').trim() });
+      };
+      let m;
+      const mdImgRe = /!\[([^\]]*)\]\(\s*([^\s)]+)(?:\s+["'][^"']*["'])?\s*\)/g;
+      while ((m = mdImgRe.exec(block)) !== null) push(m[2], m[1]);
+      const imgTagRe = /<img\b[^>]*>/gi;
+      while ((m = imgTagRe.exec(block)) !== null) {
+        const tag = m[0];
+        push(getHtmlAttr(tag, 'data-src') || getHtmlAttr(tag, 'data-original') || getHtmlAttr(tag, 'src'), getHtmlAttr(tag, 'alt'));
+      }
+      return images;
+    }
+
+    function normForCompare(text) {
+      return (text || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    }
+
+    function isTitleEcho(text, title) {
+      const a = normForCompare(text);
+      const b = normForCompare(title);
+      if (!a || !b) return false;
+      if (a === b) return true;
+      if (a.length >= 8 && b.length >= 8) {
+        const shorter = a.length <= b.length ? a : b;
+        const longer = a.length <= b.length ? b : a;
+        if (longer.includes(shorter) && shorter.length / longer.length > 0.78) return true;
+      }
+      return false;
+    }
+
+    function markdownToBlocks(md, title, baseUrl) {
+      const body = md.split(/Markdown Content:\s*/i)[1] || md;
+      const blocks = [];
+      let pendingImages = [];
+      for (const rawBlock of body.split(/\n{2,}/)) {
+        const cleanedLines = rawBlock
+          .split(/\n/)
+          .filter(line => !/^\s*(Title|URL Source|Published Time|Markdown Content|Warning):/i.test(line));
+        const block = cleanedLines.join('\n').trim();
+        if (!block) continue;
+
+        const images = extractBlockImages(block, baseUrl);
+        const text = stripInlineMarkup(block);
+        const headingOnly = block.split(/\n/).every(line => !line.trim() || /^\s{0,3}#{1,6}\s/.test(line));
+        const captions = Array.from(block.matchAll(/<figcaption[^>]*>([\s\S]*?)<\/figcaption>/gi))
+          .map(m => stripInlineMarkup(m[1]));
+        const linkOnly = block.match(/^\[([^\]]{2,80})\]\(([^)]+)\)$/);
+        const profileLink = linkOnly && /(?:substack\.com\/@|\/author\/|\/profile\/|@[\w.-]+$)/i.test(linkOnly[2]);
+
+        if (!text) {
+          pendingImages.push(...images);
+          continue;
+        }
+        if (profileLink || isJunkText(text) || headingOnly || isTitleEcho(text, title) || /^(image|photo|figure)\s*\d*$/i.test(text) || captions.includes(text)) {
+          pendingImages.push(...images);
+          continue;
+        }
+        blocks.push({ text, images: [...pendingImages, ...images] });
+        pendingImages = [];
+      }
+      if (pendingImages.length && blocks.length) blocks[blocks.length - 1].images.push(...pendingImages);
+      return blocks;
+    }
+
+    function imgFromElement(el, baseUrl) {
+      const raw = el.getAttribute('data-src') || el.getAttribute('data-original') || el.getAttribute('src') || '';
+      const src = normalizeUrlMaybe(raw, baseUrl);
+      if (!src) return null;
+      return { src, alt: (el.getAttribute('alt') || '').trim() };
+    }
+
+    function extractBlocksFromDocument(doc, baseUrl, title) {
+      const root = doc.querySelector('article') || doc.querySelector('main') || doc.body;
+      if (!root) return [];
+      const blocks = [];
+      let pendingImages = [];
+      const nodes = root.querySelectorAll('p, figure, img');
+      for (const node of nodes) {
+        const tag = node.tagName;
+        if (tag === 'IMG') {
+          if (node.closest('p, figure')) continue;
+          const img = imgFromElement(node, baseUrl);
+          if (img) pendingImages.push(img);
+          continue;
+        }
+        if (tag === 'FIGURE') {
+          const images = Array.from(node.querySelectorAll('img')).map(el => imgFromElement(el, baseUrl)).filter(Boolean);
+          const caption = (node.querySelector('figcaption')?.textContent || '').replace(/\s+/g, ' ').trim();
+          if (caption && caption.length > 20 && !isTitleEcho(caption, title)) {
+            blocks.push({ text: caption, images: [...pendingImages, ...images] });
+            pendingImages = [];
+          } else {
+            pendingImages.push(...images);
+          }
+          continue;
+        }
+        if (node.closest('figure')) continue;
+        const images = Array.from(node.querySelectorAll('img')).map(el => imgFromElement(el, baseUrl)).filter(Boolean);
+        const text = stripInlineMarkup(node.textContent || '');
+        if (!text || isJunkText(text) || text.length < 15 || (text.length < 140 && isTitleEcho(text, title))) {
+          pendingImages.push(...images);
+          continue;
+        }
+        blocks.push({ text, images: [...pendingImages, ...images] });
+        pendingImages = [];
+      }
+      if (pendingImages.length && blocks.length) blocks[blocks.length - 1].images.push(...pendingImages);
+      return blocks;
+    }
+
+    function mergeShortBlocks(blocks, minChars = 300, maxChars = 750) {
+      const merged = [];
+      for (const block of blocks) {
+        const text = (block.text || '').trim();
+        if (!text) {
+          if (block.images?.length && merged.length) merged[merged.length - 1].images.push(...block.images);
+          continue;
+        }
+        const last = merged[merged.length - 1];
+        if (last && last.text.length < minChars && last.text.length + 1 + text.length <= maxChars) {
+          last.text = `${last.text} ${text}`.replace(/\s+/g, ' ').trim();
+          last.images.push(...(block.images || []));
+        } else {
+          merged.push({ text, images: [...(block.images || [])] });
+        }
+      }
+      return merged;
+    }
+
+    function splitLongBlocks(blocks, maxChars = 750) {
+      const split = [];
+      for (const block of blocks) {
+        if ((block.text || '').length <= maxChars) {
+          split.push(block);
+          continue;
+        }
+        const sentences = block.text.match(/[^.!?]+[.!?]+["'”’)]?\s*|[^.!?]+$/g) || [block.text];
+        let buf = '';
+        let imagesPending = [...(block.images || [])];
+        const flush = () => {
+          if (!buf.trim()) return;
+          split.push({ text: buf.trim(), images: imagesPending });
+          imagesPending = [];
+          buf = '';
+        };
+        for (const sentence of sentences) {
+          const s = sentence.trim();
+          if (!s) continue;
+          if (buf && buf.length + 1 + s.length > maxChars) flush();
+          buf = buf ? `${buf} ${s}` : s;
+        }
+        flush();
+      }
+      return split;
+    }
+
+    function blocksToArticleParts(blocks, maxParagraphs = 40) {
+      const paragraphs = [];
+      const images = [];
+      const seen = new Set();
+      blocks.forEach((block, idx) => {
+        if (idx >= maxParagraphs) return;
+        paragraphs.push(block.text);
+        for (const img of block.images || []) {
+          if (!img || !img.src || seen.has(img.src)) continue;
+          seen.add(img.src);
+          images.push({ paraIdx: idx, src: img.src, alt: img.alt || '' });
+        }
+      });
+      return { paragraphs, images };
+    }
+
     async function fetchAndExtractUrlArticle(url) {
       let title = '';
-      let paragraphs = [];
+      let blocks = [];
 
       // Try Jina Reader first
       try {
@@ -4046,32 +4484,27 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
         if (r.ok) {
           const md = await r.text();
           const titleMatch = md.match(/^Title:\s*(.+)$/m) || md.match(/^#\s+(.+)$/m);
-          if (titleMatch) title = titleMatch[1].trim();
-          const bodyPart = md.split(/Markdown Content:\s*/i)[1] || md;
-          paragraphs = bodyPart
-            .split(/\n{2,}/)
-            .map(p => p.replace(/!\[.*?\]\(.*?\)/g, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[#*_>`]/g, '').trim())
-            .filter(p => p.length > 40 && !/^URL Source:/i.test(p));
+          if (titleMatch) title = stripInlineMarkup(titleMatch[1]);
+          blocks = markdownToBlocks(md, title, url);
         }
       } catch {}
 
       // Fallback to AllOrigins + DOMParser
-      if (!paragraphs.length) {
+      if (!blocks.length) {
         const r2 = await fetch(`https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`);
         if (r2.ok) {
           const html = await r2.text();
           const doc = new DOMParser().parseFromString(html, 'text/html');
-          title = title || doc.querySelector('h1')?.textContent?.trim() || doc.title || 'Parsed Article';
-          paragraphs = Array.from(doc.querySelectorAll('article p, main p, p'))
-            .map(p => p.textContent.replace(/\s+/g, ' ').trim())
-            .filter(p => p.length > 45);
+          title = title || stripInlineMarkup(doc.querySelector('h1')?.textContent || doc.title || '');
+          blocks = extractBlocksFromDocument(doc, url, title);
         }
       }
 
-      if (!paragraphs.length) {
+      const parts = blocksToArticleParts(splitLongBlocks(mergeShortBlocks(blocks)));
+      if (!parts.paragraphs.length) {
         throw new Error('可能存在付费墙或反爬保护，无法自动提取正文');
       }
-      return { title: title || 'Untitled Article', paragraphs: paragraphs.slice(0, 40) };
+      return { title: title || 'Untitled Article', paragraphs: parts.paragraphs, images: parts.images };
     }
 
     async function parseArticleFromUrl() {
@@ -4090,9 +4523,15 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
         const extracted = await fetchAndExtractUrlArticle(url);
         document.getElementById('imp-title-input').value = extracted.title;
         document.getElementById('imp-body-input').value = extracted.paragraphs.join('\n\n');
-        status.textContent = `✓ 成功提取 ${extracted.paragraphs.length} 个段落，可在下方校对后导入。`;
+        pendingUrlImport = {
+          paragraphs: extracted.paragraphs,
+          images: extracted.images || []
+        };
+        const imgHint = pendingUrlImport.images.length ? `，${pendingUrlImport.images.length} 张配图` : '';
+        status.textContent = `✓ 成功提取 ${extracted.paragraphs.length} 个段落${imgHint}，可在下方校对后导入。`;
         showToast('网址文章解析成功', 'success');
       } catch (err) {
+        pendingUrlImport = null;
         status.textContent = `✕ ${err.message}，建议直接复制正文并切换到「手动粘贴正文」。`;
         showToast('解析受限，可手动粘贴正文', 'error');
       } finally {
@@ -4104,24 +4543,24 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
     function extractArticleFromTextFile(fileName, content) {
       const baseTitle = fileName.replace(/\.(txt|md|markdown|html|htm)$/i, '').trim() || '未命名文章';
       let title = baseTitle;
-      let paragraphs = [];
+      let blocks = [];
 
       if (/\.(html|htm)$/i.test(fileName)) {
         const doc = new DOMParser().parseFromString(content, 'text/html');
-        title = doc.querySelector('h1')?.textContent?.trim() || doc.title?.trim() || baseTitle;
-        paragraphs = Array.from(doc.querySelectorAll('article p, main p, p'))
-          .map(p => p.textContent.replace(/\s+/g, ' ').trim())
-          .filter(p => p.length > 15);
+        title = stripInlineMarkup(doc.querySelector('h1')?.textContent || doc.title || baseTitle) || baseTitle;
+        blocks = extractBlocksFromDocument(doc, '', title);
       } else {
         const h1Match = content.match(/^#\s+(.+)$/m);
-        if (h1Match) title = h1Match[1].trim();
-        paragraphs = content
-          .replace(/^#\s+.+$/m, '')
-          .split(/\n{2,}|\r\n\r\n/)
-          .map(p => p.replace(/[#*_>`]/g, '').replace(/\s+/g, ' ').trim())
-          .filter(Boolean);
+        if (h1Match) title = stripInlineMarkup(h1Match[1]) || baseTitle;
+        blocks = markdownToBlocks(content, title, '');
       }
-      return { title, paragraphs };
+
+      const parts = blocksToArticleParts(splitLongBlocks(mergeShortBlocks(blocks)), 200);
+      if (!parts.paragraphs.length) {
+        const plain = content.replace(/[#*_>`]/g, '').replace(/\s+/g, ' ').trim();
+        if (plain) parts.paragraphs.push(plain);
+      }
+      return { title, paragraphs: parts.paragraphs, images: parts.images };
     }
 
     async function handleBatchFilesSelected(event) {
@@ -4143,7 +4582,7 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
         renderBatchQueue();
         try {
           const text = await f.text();
-          const { title, paragraphs } = extractArticleFromTextFile(f.name, text);
+          const { title, paragraphs, images } = extractArticleFromTextFile(f.name, text);
           const item = batchImportQueue.find(x => x.id === itemId);
           if (item) {
             if (!paragraphs.length) {
@@ -4152,6 +4591,7 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
             } else {
               item.title = title;
               item.paragraphs = paragraphs;
+              item.images = images || [];
               item.status = 'ready';
             }
           }
@@ -4198,6 +4638,7 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
           if (item) {
             item.title = extracted.title;
             item.paragraphs = extracted.paragraphs;
+            item.images = extracted.images || [];
             item.status = 'ready';
           }
         } catch (err) {
@@ -4278,7 +4719,8 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
         bookId: targetBookId,
         title: item.title,
         source: item.source,
-        paragraphs: item.paragraphs
+        paragraphs: item.paragraphs,
+        ...(item.images?.length ? { images: item.images } : {})
       }));
       articles = [...newArts, ...articles];
       saveStorage(KEYS.ARTICLES, articles);
@@ -4296,16 +4738,24 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
         showToast('请先输入或解析文章正文', 'error');
         return;
       }
+      let images = [];
+      if (pendingUrlImport && pendingUrlImport.images?.length) {
+        images = pendingUrlImport.images
+          .map(img => ({ ...img, paraIdx: Math.max(0, Math.min(paragraphs.length - 1, img.paraIdx || 0)) }))
+          .filter(img => /^https?:\/\//i.test(img.src || ''));
+      }
       const newArt = {
         id: uid('art'),
         bookId: document.getElementById('imp-book-select')?.value || books[0]?.id || '',
         title,
         source: document.getElementById('imp-url-input').value.trim() || '手动导入',
-        paragraphs
+        paragraphs,
+        ...(images.length ? { images } : {})
       };
       articles.unshift(newArt);
       saveStorage(KEYS.ARTICLES, articles);
       closeImportModal();
+      pendingUrlImport = null;
       document.getElementById('imp-title-input').value = '';
       document.getElementById('imp-body-input').value = '';
       document.getElementById('imp-url-input').value = '';
@@ -5645,6 +6095,7 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
         updateLibraryBadge();
         setupSelectionListeners();
         setupResizersAndShortcuts();
+        initFocusInteraction();
       } catch (err) {
         console.error('Init failed:', err);
       }
