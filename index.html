@@ -2,8 +2,17 @@
 <html lang="zh-CN" data-theme="warm">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>ReadCheck · 康奈尔精读纠偏工作台</title>
+  <meta name="description" content="康奈尔精读纠偏工作台：英文精读、笔记、离线查词与 AI 纠偏诊断" />
+  <meta name="theme-color" content="#58CC02" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="ReadCheck" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-180.png" />
 
   <!-- Google Fonts: Nunito (Duolingo-like rounded geometric) + Merriweather + Noto Sans SC -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -81,6 +90,8 @@
       --reader-line-height: 1.85;
       --reader-letter-spacing: 0px;
       --reader-para-spacing: 28px;
+      --reader-page-margin: 0px;
+      --reader-hyphens: manual;
     }
 
     html[data-theme="green"] {
@@ -143,6 +154,8 @@
       color: var(--text-ink);
       font-family: "Nunito", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
       -webkit-font-smoothing: antialiased;
+      height: 100vh;
+      height: 100dvh;
     }
 
     .bg-surface { background-color: var(--bg-surface); }
@@ -302,11 +315,23 @@
     }
 
     /* Reader Typography */
+    #reader-scroll-container {
+      padding-left: calc(var(--reader-page-margin, 0px) + 1.25rem);
+      padding-right: calc(var(--reader-page-margin, 0px) + 1.25rem);
+    }
+    @media (min-width: 640px) {
+      #reader-scroll-container {
+        padding-left: calc(var(--reader-page-margin, 0px) + 2.5rem);
+        padding-right: calc(var(--reader-page-margin, 0px) + 2.5rem);
+      }
+    }
     #paragraph-stage {
       font-family: var(--reader-font-family);
       font-size: var(--reader-font-size);
       line-height: var(--reader-line-height);
       letter-spacing: var(--reader-letter-spacing);
+      hyphens: var(--reader-hyphens, manual);
+      -webkit-hyphens: var(--reader-hyphens, manual);
     }
 
     /* Focus reading mode: only the paragraph nearest the viewport center stays in full ink */
@@ -728,8 +753,8 @@
       }
       #workspace-root[data-mobile-tab="reader"] #reader-pagination-footer { display: none !important; }
       #workspace-root[data-mobile-tab="reader"] #reader-scroll-container {
-        padding-left: 12px !important;
-        padding-right: 12px !important;
+        padding-left: calc(12px + var(--reader-page-margin, 0px)) !important;
+        padding-right: calc(12px + var(--reader-page-margin, 0px)) !important;
         padding-bottom: 88px !important;
       }
       #paragraph-stage {
@@ -738,14 +763,60 @@
       }
       .reader-inline-img { margin: 10px auto 4px; border-radius: 10px; }
       #ai-abort-bar { bottom: 78px !important; }
-      #btn-show-header { top: 10px; right: 10px; }
+      #btn-show-header { top: calc(10px + env(safe-area-inset-top, 0px)) !important; }
+
+      /* Standalone PWA safe areas: keep content clear of notch & home indicator */
+      .app-header {
+        padding-top: calc(6px + env(safe-area-inset-top, 0px)) !important;
+        padding-left: max(0.75rem, env(safe-area-inset-left, 0px)) !important;
+        padding-right: max(0.75rem, env(safe-area-inset-right, 0px)) !important;
+      }
+      #home-view {
+        padding-left: env(safe-area-inset-left, 0px);
+        padding-right: env(safe-area-inset-right, 0px);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+      }
+      #mobile-tab-bar {
+        height: calc(3.75rem + env(safe-area-inset-bottom, 0px)) !important;
+        padding-bottom: calc(0.25rem + env(safe-area-inset-bottom, 0px)) !important;
+      }
+
+      /* Mobile selection bar: fixed above the tab bar so the OS callout never blocks it */
+      #floating-toolbar:not(.hidden) {
+        left: 8px !important;
+        right: 8px !important;
+        top: auto !important;
+        bottom: calc(68px + env(safe-area-inset-bottom, 0px)) !important;
+        max-width: none !important;
+        padding: 8px;
+        gap: 4px;
+        border-radius: 18px;
+        animation: none !important;
+        transform: none !important;
+      }
+      #floating-toolbar .toolbar-sep { display: none; }
+      #floating-toolbar button {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex: 1 1 30%;
+        min-width: 0;
+        min-height: 36px;
+        padding: 8px 6px;
+        font-size: 11px;
+        line-height: 1.2;
+        white-space: nowrap;
+        background: var(--bg-paper);
+        border-radius: 12px;
+      }
+      #floating-toolbar-preview { font-size: 11px; color: var(--text-muted); }
     }
 
     /* ==================== GLOBAL AI TASK ABORT BAR ==================== */
     #ai-abort-bar:not(.hidden) { display: flex !important; }
   </style>
 </head>
-<body class="h-screen flex flex-col overflow-hidden bg-paper text-ink">
+<body class="flex flex-col overflow-hidden bg-paper text-ink">
 
   <!-- ==================== TOP NAVIGATION BAR (DUOLINGO PLAYFUL STYLE) ==================== -->
   <header class="app-header shrink-0 h-16 px-3 sm:px-5 border-b-2 border-line bg-header flex items-center justify-between gap-2 z-30">
@@ -868,6 +939,7 @@
               <p class="text-xs sm:text-sm font-bold text-muted mt-0.5">边读边记，AI 红笔纠偏，把外刊读透</p>
             </div>
           </div>
+          <button class="btn-install-app duo-btn duo-btn-green px-3 py-1.5 text-xs shrink-0" onclick="playDuoSound('click'); promptInstallApp()">📲 安装到桌面</button>
           <button onclick="playDuoSound('click'); openSettingsModal('ai')" class="duo-btn duo-btn-white px-3 py-1.5 text-xs shrink-0">⚙ 设置</button>
         </div>
 
@@ -982,7 +1054,7 @@
         </div>
 
         <!-- Paragraph Reading Stage -->
-        <div id="reader-scroll-container" class="flex-1 overflow-y-auto px-5 sm:px-10 py-6 sm:py-8">
+        <div id="reader-scroll-container" class="flex-1 overflow-y-auto py-6 sm:py-8">
           <div class="max-w-3xl mx-auto space-y-5">
             <!-- Article Title & Source -->
             <div class="space-y-1.5 pb-3 border-b-2 border-line">
@@ -1000,7 +1072,7 @@
             </div>
 
             <!-- Active Paragraph Card -->
-            <article id="paragraph-stage" data-syntax-style="block"
+            <article id="paragraph-stage" lang="en" data-syntax-style="block"
               class="duo-card p-6 sm:p-8 text-ink select-text leading-relaxed transition-all">
             </article>
           </div>
@@ -1241,6 +1313,21 @@
           </div>
 
         </div>
+
+        <!-- Diagnosis History Records -->
+        <div id="diag-history-section" class="max-w-6xl mx-auto mt-4 rounded-2xl border-2 border-line bg-card overflow-hidden">
+          <div class="flex items-center justify-between gap-2 px-3.5 py-2.5 bg-header border-b-2 border-line">
+            <button onclick="toggleDiagnosisHistory()" class="flex items-center gap-2 text-xs font-black text-ink min-w-0">
+              <span>🕘 历史纠错记录</span>
+              <span id="diag-history-count" class="px-1.5 py-0.2 rounded-full bg-paperDark text-[10px] font-black text-muted">0</span>
+              <span id="diag-history-toggle-text" class="text-[10px] font-bold text-muted">收起 ▲</span>
+            </button>
+            <button id="btn-clear-diag-history" onclick="playDuoSound('click'); clearDiagnosisHistory()" class="text-[11px] font-bold text-muted hover:text-vermilion shrink-0">清空历史</button>
+          </div>
+          <div id="diag-history-body" class="p-3">
+            <div id="diag-history-list" class="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-64 overflow-y-auto"></div>
+          </div>
+        </div>
       </div>
 
       <!-- Floating AI Follow-up Ask Button inside Correction Workspace -->
@@ -1272,14 +1359,15 @@
 
   <!-- ==================== FLOATING SELECTION TOOLBAR ==================== -->
   <div id="floating-toolbar" class="hidden fixed z-40 bg-card border-2 border-line border-b-4 rounded-2xl shadow-xl p-1 flex flex-wrap items-center justify-center gap-1 text-xs font-extrabold max-w-[96vw] duo-pop-in">
+    <div id="floating-toolbar-preview" class="hidden w-full text-[11px] font-bold text-muted truncate px-1.5 pb-0.5"></div>
     <button onclick="playDuoSound('click'); toolbarAddNote()" class="px-2 py-1.5 rounded-xl hover:bg-amberBg text-ink transition-colors">📝 加入笔记</button>
-    <div class="w-0.5 h-4 bg-line"></div>
+    <div class="toolbar-sep w-0.5 h-4 bg-line"></div>
     <button onclick="playDuoSound('click'); toolbarSelfTranslate()" class="px-2 py-1.5 rounded-xl hover:bg-pineBg text-ink transition-colors">✍️ 自行翻译</button>
-    <div class="w-0.5 h-4 bg-line"></div>
+    <div class="toolbar-sep w-0.5 h-4 bg-line"></div>
     <button onclick="playDuoSound('click'); toolbarStdTranslate()" class="px-2 py-1.5 rounded-xl hover:bg-duoBlue/15 text-ink transition-colors">🌐 标准翻译</button>
-    <div class="w-0.5 h-4 bg-line"></div>
+    <div class="toolbar-sep w-0.5 h-4 bg-line"></div>
     <button onclick="playDuoSound('click'); toolbarLookupDict()" class="px-2 py-1.5 rounded-xl hover:bg-amberBg text-ink transition-colors">📖 查词</button>
-    <div class="w-0.5 h-4 bg-line"></div>
+    <div class="toolbar-sep w-0.5 h-4 bg-line"></div>
     <button onclick="playDuoSound('click'); toolbarReadAloud()" class="px-2 py-1.5 rounded-xl hover:bg-pineBg text-ink transition-colors">🔊 朗读</button>
   </div>
 
@@ -1404,7 +1492,20 @@
             oninput="document.getElementById('rt-ps-val').textContent=this.value+'px'; updateSetting('global','paragraphSpacing',parseInt(this.value))"
             class="w-full accent-ink" />
         </div>
-        <label class="flex items-center justify-between cursor-pointer pt-2.5 border-t border-line">
+        <div>
+          <div class="flex justify-between mb-1">
+            <span class="text-muted">页间距（左右留白）</span>
+            <span id="rt-pm-val" class="font-mono font-semibold text-ink">0px</span>
+          </div>
+          <input id="rt-pm" type="range" min="0" max="80" step="4"
+            oninput="document.getElementById('rt-pm-val').textContent=this.value+'px'; updateSetting('global','pageMargin',parseInt(this.value))"
+            class="w-full accent-ink" />
+        </div>
+        <label class="flex items-center justify-between cursor-pointer">
+          <span class="text-ink font-semibold">英文单词可断字换行（连字符）</span>
+          <input id="rt-hyphens" type="checkbox" onchange="updateSetting('global','hyphenate',this.checked)" class="w-4 h-4 accent-ink" />
+        </label>
+        <label class="flex items-center justify-between cursor-pointer">
           <span class="text-ink font-semibold">隐藏顶部菜单栏（沉浸阅读）</span>
           <input id="rt-hide-header" type="checkbox" onchange="setHeaderHidden(this.checked)" class="w-4 h-4 accent-ink" />
         </label>
@@ -1438,8 +1539,20 @@
     </div>
   </div>
 
+  <!-- ==================== INSTALL AS WEB APP GUIDE MODAL ==================== -->
+  <div id="install-guide-modal" class="hidden fixed inset-0 z-[60] bg-black/45 flex items-center justify-center p-4" onclick="if(event.target===this) closeInstallGuide()">
+    <div class="duo-card max-w-sm w-full p-5 space-y-3.5 shadow-2xl duo-pop-in">
+      <div class="flex items-center justify-between gap-2">
+        <h3 class="text-sm font-black text-ink">📲 安装 ReadCheck 到桌面</h3>
+        <button onclick="closeInstallGuide()" class="text-muted hover:text-ink font-black px-2 py-1 rounded-xl hover:bg-paperDark">✕</button>
+      </div>
+      <div id="install-guide-steps" class="text-xs text-ink font-semibold leading-relaxed space-y-2"></div>
+      <button onclick="closeInstallGuide()" class="duo-btn duo-btn-blue w-full py-2 text-xs">知道了</button>
+    </div>
+  </div>
+
   <!-- ==================== AI FOLLOW-UP Q&A MODAL ==================== -->
-  <div id="ai-qa-modal" class="hidden fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-3 sm:p-4" onclick="if(event.target===this) closeAIQAModal()">
+  <div id="ai-qa-modal" class="hidden fixed inset-0 z-[60] bg-black/45 flex items-center justify-center p-3 sm:p-4" onclick="if(event.target===this) closeAIQAModal()">
     <div class="duo-card max-w-2xl w-full h-[80vh] flex flex-col overflow-hidden shadow-2xl duo-pop-in">
       <div class="px-5 py-3.5 border-b-2 border-line bg-header flex items-center justify-between shrink-0">
         <div>
@@ -1454,6 +1567,7 @@
         <div class="text-[10px] font-black text-muted uppercase">💡 推荐追问（点击直接发送）</div>
         <div id="qa-suggestions-list" class="flex flex-wrap gap-1.5"></div>
       </div>
+
 
       <!-- Chat History -->
       <div id="qa-messages-container" class="flex-1 overflow-y-auto p-4 space-y-3 bg-paper/40"></div>
@@ -2036,9 +2150,22 @@
                     oninput="document.getElementById('cfg-global-ps-val').textContent=this.value+'px'; updateSetting('global','paragraphSpacing',parseInt(this.value))"
                     class="w-full" />
                 </div>
+                <div>
+                  <div class="flex justify-between text-xs mb-1">
+                    <span class="text-muted">页间距（左右留白）</span>
+                    <span id="cfg-global-pm-val" class="font-mono font-semibold text-ink">0px</span>
+                  </div>
+                  <input id="cfg-global-pm" type="range" min="0" max="80" step="4"
+                    oninput="document.getElementById('cfg-global-pm-val').textContent=this.value+'px'; updateSetting('global','pageMargin',parseInt(this.value))"
+                    class="w-full" />
+                </div>
               </div>
 
               <div class="pt-2 border-t border-line space-y-2.5 text-xs">
+                <label class="flex items-center justify-between cursor-pointer">
+                  <span>英文单词可断字换行（连字符）</span>
+                  <input id="cfg-global-hyphen" type="checkbox" onchange="updateSetting('global','hyphenate',this.checked)" class="w-4 h-4 accent-ink" />
+                </label>
                 <label class="flex items-center justify-between cursor-pointer">
                   <span>允许鼠标滚轮在段落边界自动翻段</span>
                   <input id="cfg-global-wheel" type="checkbox" onchange="updateSetting('global','wheelPaging',this.checked)" class="w-4 h-4 accent-ink" />
@@ -2048,6 +2175,12 @@
                   <input id="cfg-global-arrow" type="checkbox" onchange="updateSetting('global','arrowPaging',this.checked)" class="w-4 h-4 accent-ink" />
                 </label>
               </div>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-card border border-line space-y-2.5">
+              <h4 class="text-xs font-bold text-ink">📲 安装为桌面 / 手机 Web App</h4>
+              <p class="text-[11px] text-muted leading-relaxed">安装后以独立窗口运行，不带浏览器地址栏与菜单栏，可像普通 App 一样从桌面图标打开，并支持离线访问已缓存内容。</p>
+              <button class="btn-install-app duo-btn duo-btn-green px-3.5 py-2 text-xs" onclick="playDuoSound('click'); promptInstallApp()">安装到桌面</button>
             </div>
           </div>
 
@@ -2174,7 +2307,7 @@
             <div class="p-4 rounded-2xl bg-card border border-line space-y-3.5">
               <div>
                 <h4 class="text-xs font-bold text-ink">📦 完整数据存档导出（迁移备份）</h4>
-                <p class="text-[11px] text-muted mt-0.5">打包导出所有文章、书册归类、阅读笔记、文章总结、错因积累库、长难句缓存与偏好设置，方便跨设备迁移。</p>
+                <p class="text-[11px] text-muted mt-0.5">打包导出所有文章、书册归类、阅读笔记、文章总结、错因积累库、历史纠错记录、长难句缓存与偏好设置，方便跨设备迁移。</p>
               </div>
               <label class="flex items-center gap-2 text-xs text-ink cursor-pointer select-none">
                 <input id="cfg-export-include-keys" type="checkbox" class="w-4 h-4 accent-ink" />
@@ -2411,9 +2544,11 @@
       NOTES: 'rc_notes_v4',
       SUMMARIES: 'rc_summaries_v4',
       LIBRARY: 'rc_library_v4',
+      DIAG_HISTORY: 'rc_diag_history_v1',
       SYNTAX: 'rc_syntax_v4',
       SETTINGS: 'rc_settings_v4'
     };
+    const MAX_DIAG_HISTORY = 100;
 
     const BOOK_THEMES = ['forest', 'terracotta', 'navy', 'ochre', 'plum', 'slate'];
 
@@ -2565,6 +2700,8 @@
         lineHeight: 1.85,
         letterSpacing: 0,
         paragraphSpacing: 28,
+        pageMargin: 0,
+        hyphenate: false,
         wheelPaging: true,
         arrowPaging: true
       },
@@ -2620,6 +2757,7 @@
     let notesByArticle = {};
     let summariesByArticle = {};
     let libraryItems = [];
+    let diagnosisHistory = [];
     let syntaxCache = {};
     let appSettings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
 
@@ -2654,8 +2792,14 @@
     let pendingUrlImport = null;
     let popoverContext = { quote: '', translation: '', unclearParts: [], noteId: null };
     let currentDiagnosis = null;
+    let viewingHistoryId = null;
+    let historyExpanded = true;
     let qaHistory = [];
-    let qaFocusBlindSpot = null;
+    let qaContext = null;
+    let qaSessionKey = null;
+    let qaSuggestions = [];
+    let qaIsFetching = false;
+    let toolbarInteracting = false;
     let confirmCallback = null;
     let reviewMode = false;
     let activeLibFilter = '全部';
@@ -3647,6 +3791,22 @@
     function showFloatingToolbar(rect) {
       const tb = document.getElementById('floating-toolbar');
       tb.classList.remove('hidden');
+      const mobile = window.matchMedia('(max-width: 767px)').matches;
+      const preview = document.getElementById('floating-toolbar-preview');
+      if (preview) {
+        if (mobile && pendingSelectionText) {
+          preview.textContent = pendingSelectionText;
+          preview.classList.remove('hidden');
+        } else {
+          preview.classList.add('hidden');
+          preview.textContent = '';
+        }
+      }
+      if (mobile) {
+        tb.style.left = '';
+        tb.style.top = '';
+        return;
+      }
       const tbW = tb.offsetWidth || 250;
       const tbH = tb.offsetHeight || 40;
       const left = Math.max(10, Math.min(window.innerWidth - tbW - 10, rect.left + rect.width / 2 - tbW / 2));
@@ -3662,6 +3822,7 @@
 
     function setupSelectionListeners() {
       const stage = document.getElementById('paragraph-stage');
+      const isMobileSelection = () => window.matchMedia('(max-width: 767px)').matches;
 
       // Double-click sentence in reader -> send to bottom translation box
       stage.addEventListener('dblclick', (e) => {
@@ -3680,15 +3841,22 @@
       });
 
       const handleReaderSelection = () => {
+        if (toolbarInteracting) return;
         const sel = window.getSelection();
         const text = sel ? sel.toString().trim() : '';
         if (!text || text.length < 2 || !stage.contains(sel.anchorNode)) {
-          hideFloatingToolbar();
+          if (!isMobileSelection()) hideFloatingToolbar();
           return;
         }
         pendingSelectionText = text;
         pendingSelectionParaIdx = sel.anchorNode.parentElement?.closest?.('.focus-para')?.dataset?.idx;
         pendingSelectionParaIdx = pendingSelectionParaIdx === undefined ? null : Number(pendingSelectionParaIdx);
+        if (isMobileSelection()) {
+          showFloatingToolbar({ left: 0, top: 0, width: 0, height: 0, bottom: 0 });
+          // Dismiss the native OS callout so it cannot cover our bottom bar
+          window.getSelection()?.removeAllRanges();
+          return;
+        }
         if (sel.rangeCount > 0) {
           const rect = sel.getRangeAt(0).getBoundingClientRect();
           if (rect.width > 0 || rect.height > 0) showFloatingToolbar(rect);
@@ -3697,6 +3865,36 @@
 
       document.addEventListener('mouseup', () => setTimeout(handleReaderSelection, 10));
       document.addEventListener('touchend', () => setTimeout(handleReaderSelection, 160));
+
+      let selectionTimer = null;
+      document.addEventListener('selectionchange', () => {
+        clearTimeout(selectionTimer);
+        selectionTimer = setTimeout(() => {
+          if (toolbarInteracting) return;
+          const sel = window.getSelection();
+          const text = sel ? sel.toString().trim() : '';
+          if (text && text.length >= 2 && sel.anchorNode && stage.contains(sel.anchorNode)) {
+            handleReaderSelection();
+          } else if (!isMobileSelection()) {
+            hideFloatingToolbar();
+          }
+        }, 200);
+      });
+
+      // Keep the mobile bar alive while the user is tapping its buttons
+      document.addEventListener('pointerdown', (e) => {
+        const tb = document.getElementById('floating-toolbar');
+        if (tb.contains(e.target)) {
+          toolbarInteracting = true;
+          return;
+        }
+        toolbarInteracting = false;
+        hideFloatingToolbar();
+      }, true);
+      document.addEventListener('pointerup', () => {
+        if (toolbarInteracting) setTimeout(() => { toolbarInteracting = false; }, 80);
+      }, true);
+      document.addEventListener('pointercancel', () => { toolbarInteracting = false; }, true);
 
       document.addEventListener('mousedown', (e) => {
         const tb = document.getElementById('floating-toolbar');
@@ -5079,8 +5277,9 @@
       return out;
     }
 
-    function createNoteCard({ quote = '', paraIdx = null, userTrans = '', stdTrans = '', unclearParts = [], note = '', aiAnalysis = '', knowledgePoint = '', color = 'amber', tags = [] }) {
-      const art = getCurrentArticle();
+    function createNoteCard({ quote = '', paraIdx = null, userTrans = '', stdTrans = '', unclearParts = [], note = '', aiAnalysis = '', knowledgePoint = '', color = 'amber', tags = [] }, targetArticleId = null) {
+      const art = targetArticleId ? (articles.find(a => a.id === targetArticleId) || getCurrentArticle()) : getCurrentArticle();
+      if (!art) return null;
       if (!notesByArticle[art.id]) notesByArticle[art.id] = [];
       const card = {
         id: uid('note'),
@@ -5636,9 +5835,11 @@
       document.getElementById('input-en-sentence').value = sentence;
       document.getElementById('input-zh-trans').value = '';
       currentDiagnosis = null;
+      viewingHistoryId = null;
       document.getElementById('diag-result').classList.add('hidden');
       document.getElementById('diag-error').classList.add('hidden');
       document.getElementById('diag-empty').classList.remove('hidden');
+      renderDiagnosisHistory();
 
       if (bottomCollapsed) toggleBottomCollapse();
       if (window.innerWidth < 768) switchMobileTab('bottom');
@@ -5651,9 +5852,11 @@
       document.getElementById('input-en-sentence').value = '';
       document.getElementById('input-zh-trans').value = '';
       currentDiagnosis = null;
+      viewingHistoryId = null;
       document.getElementById('diag-result').classList.add('hidden');
       document.getElementById('diag-error').classList.add('hidden');
       document.getElementById('diag-empty').classList.remove('hidden');
+      renderDiagnosisHistory();
     }
 
     function toggleBottomCollapse() {
@@ -5677,8 +5880,122 @@
     }
 
     function autoSavePreviousDiagnosisToNote() {
+      if (viewingHistoryId) return;
       if (!currentDiagnosis || currentDiagnosis.savedToNote) return;
       saveDiagnosisToNote(true);
+    }
+
+    function persistDiagnosisHistory() {
+      diagnosisHistory = diagnosisHistory.slice(0, MAX_DIAG_HISTORY);
+      saveStorage(KEYS.DIAG_HISTORY, diagnosisHistory);
+    }
+
+    function renderDiagnosisHistory() {
+      const listEl = document.getElementById('diag-history-list');
+      const countEl = document.getElementById('diag-history-count');
+      const clearBtn = document.getElementById('btn-clear-diag-history');
+      const bodyEl = document.getElementById('diag-history-body');
+      const toggleText = document.getElementById('diag-history-toggle-text');
+      if (!listEl || !countEl) return;
+      const count = diagnosisHistory.length;
+      countEl.textContent = count;
+      if (clearBtn) clearBtn.classList.toggle('hidden', count === 0);
+      if (bodyEl) bodyEl.classList.toggle('hidden', !historyExpanded);
+      if (toggleText) toggleText.textContent = historyExpanded ? '收起 ▲' : '展开 ▼';
+      if (!count) {
+        if (bodyEl) bodyEl.classList.remove('hidden');
+        listEl.innerHTML = `<div class="text-center py-5 text-xs font-bold text-muted md:col-span-2">暂无历史纠错记录，完成一次红笔纠偏后会保存在这里。</div>`;
+        return;
+      }
+      const activeId = viewingHistoryId || currentDiagnosis?.id || null;
+      const verdictClass = (verdict) => verdict === '精准'
+        ? 'bg-duoGreen text-white'
+        : (verdict === '部分偏差' ? 'bg-duoGold text-[#5C3D00]' : 'bg-vermilion text-white');
+      const fmtTime = (ts) => {
+        try {
+          const d = new Date(ts);
+          const pad = n => String(n).padStart(2, '0');
+          return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        } catch { return ''; }
+      };
+      listEl.innerHTML = diagnosisHistory.map(h => {
+        const verdict = h.data?.verdict || '已纠偏';
+        const tags = (h.data?.blindSpotTags || []).slice(0, 3).map(t =>
+          `<span class="px-1.5 py-0.5 rounded-full bg-paperDark text-[9px] font-bold text-muted">${escapeHtml(t)}</span>`
+        ).join('');
+        const isActive = activeId === h.id;
+        return `
+          <div onclick="viewDiagnosisHistoryItem('${escapeHtml(h.id)}')"
+            class="rounded-xl border-2 ${isActive ? 'border-duoBlue bg-duoBlue/5' : 'border-line bg-paper/50 hover:border-ink/40'} p-2.5 space-y-1.5 cursor-pointer transition-all">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="px-1.5 py-0.5 rounded-full text-[9px] font-black shrink-0 ${verdictClass(verdict)}">${escapeHtml(verdict)}</span>
+                <span class="text-[10px] font-bold text-muted truncate">${escapeHtml(h.articleTitle || '未命名文章')}</span>
+                <span class="text-[10px] text-muted shrink-0">${fmtTime(h.createdAt)}</span>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button onclick="event.stopPropagation(); playDuoSound('click'); askHistoryFollowUp('${escapeHtml(h.id)}')" title="针对这条历史记录的句子继续追问"
+                  class="px-1.5 py-0.5 rounded-lg bg-duoBlue/15 text-duoBlue text-[10px] font-black hover:bg-duoBlue/25">💬</button>
+                <button onclick="event.stopPropagation(); deleteDiagnosisHistoryItem('${escapeHtml(h.id)}')" title="删除这条历史记录"
+                  class="px-1.5 py-0.5 rounded-lg text-muted hover:text-vermilion text-[10px] font-black">✕</button>
+              </div>
+            </div>
+            <div class="text-[11px] font-semibold text-ink truncate">${escapeHtml(h.sentence || '')}</div>
+            <div class="text-[10px] text-muted truncate">${escapeHtml(h.userTrans || '')}</div>
+            ${tags ? `<div class="flex flex-wrap gap-1">${tags}</div>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleDiagnosisHistory() {
+      historyExpanded = !historyExpanded;
+      renderDiagnosisHistory();
+    }
+
+    function viewDiagnosisHistoryItem(id) {
+      const rec = diagnosisHistory.find(h => h.id === id);
+      if (!rec) return;
+      if (!viewingHistoryId) autoSavePreviousDiagnosisToNote();
+      currentDiagnosis = rec;
+      viewingHistoryId = rec.id;
+      document.getElementById('input-en-sentence').value = rec.sentence || '';
+      document.getElementById('input-zh-trans').value = rec.userTrans || '';
+      document.getElementById('diag-empty').classList.add('hidden');
+      document.getElementById('diag-error').classList.add('hidden');
+      document.getElementById('diag-loading').classList.add('hidden');
+      renderDiagnosisResult(rec);
+      renderDiagnosisHistory();
+      showToast('正在回看历史纠错记录', 'info');
+    }
+
+    function deleteDiagnosisHistoryItem(id) {
+      diagnosisHistory = diagnosisHistory.filter(h => h.id !== id);
+      persistDiagnosisHistory();
+      if (currentDiagnosis?.id === id) {
+        currentDiagnosis = null;
+        viewingHistoryId = null;
+        document.getElementById('diag-result').classList.add('hidden');
+        document.getElementById('diag-empty').classList.remove('hidden');
+      }
+      renderDiagnosisHistory();
+      showToast('已删除该历史记录', 'info');
+    }
+
+    function clearDiagnosisHistory() {
+      if (!diagnosisHistory.length) return;
+      openConfirmModal({
+        title: '确认清空全部历史纠错记录？',
+        desc: '清空后无法恢复，已存入笔记和错因积累库的内容不受影响。',
+        okText: '确认清空',
+        onConfirm: () => {
+          diagnosisHistory = [];
+          viewingHistoryId = null;
+          persistDiagnosisHistory();
+          renderDiagnosisHistory();
+          showToast('历史纠错记录已清空', 'info');
+        }
+      });
     }
 
     async function runTranslationDiagnosis() {
@@ -5687,9 +6004,10 @@
       if (!sentence) { showToast('请先输入或划选一句英文原句', 'error'); return; }
       if (!userTrans) { showToast('请先写下你的中文理解或翻译', 'error'); return; }
 
-      if (currentDiagnosis && currentDiagnosis.sentence !== sentence && !currentDiagnosis.savedToNote) {
+      if (!viewingHistoryId && currentDiagnosis && currentDiagnosis.sentence !== sentence && !currentDiagnosis.savedToNote) {
         saveDiagnosisToNote(true);
       }
+      viewingHistoryId = null;
 
       const btn = document.getElementById('btn-run-diag');
       const label = document.getElementById('btn-run-diag-label');
@@ -5771,6 +6089,11 @@
           savedToLib: false,
           createdAt: Date.now()
         };
+        const dupKey = `${currentDiagnosis.articleId}::${currentDiagnosis.sentence}::${currentDiagnosis.userTrans}`;
+        diagnosisHistory = diagnosisHistory.filter(h => `${h.articleId}::${h.sentence}::${h.userTrans}` !== dupKey);
+        diagnosisHistory.unshift(currentDiagnosis);
+        persistDiagnosisHistory();
+        renderDiagnosisHistory();
 
         renderDiagnosisResult(currentDiagnosis);
         if (window.innerWidth < 768 && mobileTab !== 'bottom') {
@@ -5966,6 +6289,8 @@
       libraryItems.unshift(copy);
       currentDiagnosis.savedToLib = true;
       saveStorage(KEYS.LIBRARY, libraryItems);
+      persistDiagnosisHistory();
+      renderDiagnosisHistory();
       updateLibraryBadge();
       awardXP(10, '沉淀错因');
       showToast('已存入错因积累库！', 'success');
@@ -5977,10 +6302,15 @@
         if (!isAuto) showToast('该纠偏已同步至右侧笔记', 'info');
         return;
       }
+      const targetArticle = articles.find(a => a.id === currentDiagnosis.articleId) || getCurrentArticle();
+      if (!targetArticle) {
+        showToast('未找到可保存笔记的文章', 'error');
+        return;
+      }
       const d = currentDiagnosis.data;
       const unclearParts = (d.corrections || []).map(c => c.enSpan).filter(Boolean);
       const summaryLines = (d.corrections || []).map((c, i) => `${i + 1}. [${c.category}] ${c.enSpan} → ${c.correctedZh}：${c.explanation}`).join('\n');
-      createNoteCard({
+      const card = createNoteCard({
         quote: currentDiagnosis.sentence,
         paraIdx: currentDiagnosis.paraIdx,
         userTrans: currentDiagnosis.userTrans,
@@ -5989,26 +6319,83 @@
         note: '',
         aiAnalysis: summaryLines || '翻译精准，无明显理解盲区。',
         color: d.verdict === '精准' ? 'emerald' : 'rose'
-      });
+      }, targetArticle.id);
+      if (!card) return;
       currentDiagnosis.savedToNote = true;
-      renderReader();
+      persistDiagnosisHistory();
+      renderDiagnosisHistory();
+      if (targetArticle.id === currentArticleId) renderReader();
       if (!isAuto) {
-        switchRightTab('notes');
-        showToast('已同步到右侧阅读笔记', 'success');
+        if (targetArticle.id === currentArticleId) switchRightTab('notes');
+        showToast(targetArticle.id === currentArticleId
+          ? '已同步到右侧阅读笔记'
+          : `已同步到《${targetArticle.title}》的阅读笔记`, 'success');
       }
     }
 
     // --- AI FOLLOW-UP Q&A MODAL ---
-    function openAIQAModal(focusCorrection = null) {
-      qaFocusBlindSpot = focusCorrection;
+    function buildCurrentQaContext(focusCorrection = null) {
+      const diag = currentDiagnosis;
+      const art = (diag?.articleId ? articles.find(a => a.id === diag.articleId) : null) || getCurrentArticle();
+      const paraIdx = typeof diag?.paraIdx === 'number' ? diag.paraIdx : currentParaIdx;
+      const paragraph = art?.paragraphs?.[paraIdx] || getCurrentParagraphText();
+      const sentence = diag?.sentence || document.getElementById('input-en-sentence').value.trim() || (paragraph || '').slice(0, 160);
+      return {
+        source: focusCorrection ? 'blindspot' : 'current',
+        sessionKey: `current::${diag?.id || sentence}::${focusCorrection?.enSpan || ''}`,
+        sentence,
+        paragraph,
+        diagnosisData: diag?.data || null,
+        focusCorrection: focusCorrection || null,
+        suggestedQuestions: diag?.data?.suggestedQuestions || [],
+        articleId: art?.id || currentArticleId || '',
+        articleTitle: diag?.articleTitle || art?.title || '',
+        paraIdx
+      };
+    }
+
+    function buildLibraryQaContext(item, focusCorrection = null) {
+      const art = articles.find(a => a.id === item.articleId);
+      const paraIdx = typeof item.paraIdx === 'number' ? item.paraIdx : null;
+      const paragraph = (paraIdx !== null ? art?.paragraphs?.[paraIdx] : '') || '';
+      const sentence = item.sentence || item.data?._sentence || '';
+      return {
+        source: 'library',
+        sessionKey: `library::${item.id}::${focusCorrection?.enSpan || ''}`,
+        sentence,
+        paragraph,
+        diagnosisData: item.data || null,
+        focusCorrection,
+        suggestedQuestions: item.data?.suggestedQuestions || [],
+        articleId: item.articleId || '',
+        articleTitle: item.articleTitle || art?.title || '',
+        paraIdx,
+        libraryItemId: item.id
+      };
+    }
+
+    function openAIQAModal(focusCorrection = null, contextOverride = null) {
+      const ctx = contextOverride || buildCurrentQaContext(focusCorrection);
+      const sessionKey = ctx.sessionKey || `${ctx.source}::${ctx.sentence}`;
+      if (qaSessionKey !== sessionKey) {
+        qaHistory = [];
+        qaSessionKey = sessionKey;
+      }
+      qaContext = ctx;
+
       const modal = document.getElementById('ai-qa-modal');
       const sub = document.getElementById('qa-context-subtitle');
       const sugList = document.getElementById('qa-suggestions-list');
 
-      const activeSentence = currentDiagnosis?.sentence || document.getElementById('input-en-sentence').value.trim() || getCurrentParagraphText().slice(0, 120);
+      const activeSentence = ctx.sentence || '';
+      const sourcePrefix = ctx.source === 'library'
+        ? `积累库追问${ctx.articleTitle ? ' · ' + ctx.articleTitle : ''}：`
+        : (ctx.source === 'history'
+          ? `历史纠错${ctx.articleTitle ? ' · ' + ctx.articleTitle : ''}：`
+          : (ctx.source === 'blindspot' ? '聚焦盲区：' : '当前语境：'));
       sub.textContent = focusCorrection
-        ? `聚焦盲区：${focusCorrection.enSpan} → ${focusCorrection.correctedZh}`
-        : `当前语境：${activeSentence.slice(0, 80)}${activeSentence.length > 80 ? '...' : ''}`;
+        ? `${sourcePrefix}${focusCorrection.enSpan} → ${focusCorrection.correctedZh}`
+        : `${sourcePrefix}${activeSentence.slice(0, 80)}${activeSentence.length > 80 ? '...' : ''}`;
 
       const defaultSugs = focusCorrection
         ? [
@@ -6016,24 +6403,38 @@
             `能给 "${focusCorrection.enSpan}" 再造 2 个类似语境的外刊例句吗？`,
             `这个用法和它最常见的字面意思有什么深层联系？`
           ]
-        : (currentDiagnosis?.data?.suggestedQuestions?.length
-            ? currentDiagnosis.data.suggestedQuestions.slice(0, 3)
+        : (Array.isArray(ctx.suggestedQuestions) && ctx.suggestedQuestions.length
+            ? ctx.suggestedQuestions.slice(0, 3)
             : [
                 '这句话里最容易让人望文生义的词组是什么？',
                 '请拆解一下这句话的主干和从句逻辑',
                 '这里作者的语气态度是客观还是带讽刺意味？'
               ]);
 
-      sugList.innerHTML = defaultSugs.map(q => `
-        <button onclick="playDuoSound('click'); sendQAQuestion('${escapeHtml(q).replace(/'/g, "\\'")}')"
-          class="px-2.5 py-1 rounded-xl bg-card border-2 border-line hover:border-duoBlue text-[11px] font-bold text-ink text-left transition-all">
+      qaSuggestions = defaultSugs.map(q => String(q || '').trim()).filter(Boolean).slice(0, 3);
+
+      sugList.innerHTML = qaSuggestions.map((q, idx) => `
+        <button type="button" data-qa-sug="${idx}"
+          class="px-2.5 py-1 rounded-xl bg-card border-2 border-line hover:border-duoBlue text-[11px] font-bold text-ink text-left transition-all disabled:opacity-40">
           ${escapeHtml(q)}
         </button>
       `).join('');
 
+      if (!sugList.dataset.bound) {
+        sugList.dataset.bound = '1';
+        sugList.addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-qa-sug]');
+          if (!btn || btn.disabled) return;
+          const q = qaSuggestions[Number(btn.dataset.qaSug)];
+          if (!q) return;
+          playDuoSound('click');
+          sendQAQuestion(q);
+        });
+      }
+
       renderQAMessages();
       modal.classList.remove('hidden');
-      setTimeout(() => document.getElementById('qa-input')?.focus(), 80);
+      if (window.innerWidth >= 768) setTimeout(() => document.getElementById('qa-input')?.focus(), 80);
     }
 
     function closeAIQAModal() {
@@ -6044,6 +6445,34 @@
       const corr = currentDiagnosis?.data?.corrections?.[corrIndex];
       if (!corr) return;
       openAIQAModal(corr);
+    }
+
+    function openLibraryItemQA(itemId) {
+      const item = libraryItems.find(i => i.id === itemId);
+      if (!item) {
+        showToast('未找到该积累库条目', 'error');
+        return;
+      }
+      openAIQAModal(null, buildLibraryQaContext(item));
+    }
+
+    function askHistoryFollowUp(historyId) {
+      const rec = diagnosisHistory.find(h => h.id === historyId);
+      if (!rec) return;
+      const art = articles.find(a => a.id === rec.articleId);
+      const paraIdx = typeof rec.paraIdx === 'number' ? rec.paraIdx : null;
+      openAIQAModal(null, {
+        source: 'history',
+        sessionKey: `history::${rec.id}`,
+        sentence: rec.sentence || '',
+        paragraph: (paraIdx !== null ? art?.paragraphs?.[paraIdx] : '') || '',
+        diagnosisData: rec.data || null,
+        focusCorrection: null,
+        suggestedQuestions: rec.data?.suggestedQuestions || [],
+        articleId: rec.articleId || '',
+        articleTitle: rec.articleTitle || art?.title || '',
+        paraIdx
+      });
     }
 
     function renderQAMessages() {
@@ -6057,36 +6486,49 @@
         : `<div class="flex justify-start"><div class="max-w-[88%] p-3.5 rounded-2xl rounded-bl-sm bg-card border-2 border-line text-xs font-semibold text-ink leading-relaxed space-y-2">
             <div class="whitespace-pre-line">${escapeHtml(m.text)}</div>
             <div class="pt-1 border-t border-line/70 flex justify-end">
-              <button onclick="playDuoSound('pop'); saveQAAnswerToNote(${idx})" class="text-[11px] font-extrabold text-duoGreen hover:underline">+ 存入右侧笔记</button>
+              <button onclick="playDuoSound('pop'); saveQAAnswerToNote(${idx})" class="text-[11px] font-extrabold text-duoGreen hover:underline">+ 存入笔记</button>
             </div>
           </div></div>`
       ).join('');
       box.scrollTop = box.scrollHeight;
     }
 
+    function setQASuggestionButtonsDisabled(disabled) {
+      document.querySelectorAll('#qa-suggestions-list [data-qa-sug]').forEach(btn => { btn.disabled = disabled; });
+    }
+
     async function sendQAQuestion(presetText = null) {
+      if (qaIsFetching) return;
       const inp = document.getElementById('qa-input');
       const q = (presetText || inp.value || '').trim();
       if (!q) return;
       if (!presetText) inp.value = '';
 
+      const ctx = qaContext || buildCurrentQaContext();
+      const focus = ctx.focusCorrection;
       qaHistory.push({ role: 'user', text: q });
       renderQAMessages();
 
       const btn = document.getElementById('btn-qa-send');
+      qaIsFetching = true;
       btn.disabled = true;
       btn.textContent = '思考中...';
+      setQASuggestionButtonsDisabled(true);
       const taskHandle = beginAITask('AI 追问');
 
       try {
-        const ctxSentence = currentDiagnosis?.sentence || document.getElementById('input-en-sentence').value.trim();
+        const correctionLines = (ctx.diagnosisData?.corrections || []).map((c, i) => {
+          const num = c.id || i + 1;
+          return `${num}. [${c.category || '盲区'}] ${c.enSpan} → ${c.correctedZh}：${c.explanation}`;
+        }).join('\n');
         const ans = await callAI({
           task: 'qa',
           signal: taskHandle.signal,
           systemPrompt: '你是耐心、精炼的英语精读助教。请结合当前英文句子、段落语境与用户刚才的纠偏记录，用清晰易懂的中文直接解答用户的追问，避免冗长客套。',
-          userPrompt: `【所在段落】${getCurrentParagraphText()}
-【讨论句子】${ctxSentence || '（当前段落）'}
-${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusBlindSpot.correctedZh}（${qaFocusBlindSpot.explanation}）` : ''}
+          userPrompt: `【所在段落】${ctx.paragraph || '（暂无段落上下文）'}
+【讨论句子】${ctx.sentence || '（当前段落）'}
+${focus ? `【聚焦盲区】${focus.enSpan} -> ${focus.correctedZh}（${focus.explanation}）` : ''}
+${correctionLines ? `【纠偏记录】\n${correctionLines}` : ''}
 【用户提问】${q}`
         });
         qaHistory.push({ role: 'assistant', text: ans });
@@ -6101,8 +6543,10 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
         renderQAMessages();
       } finally {
         endAITask(taskHandle);
+        qaIsFetching = false;
         btn.disabled = false;
         btn.textContent = '发送';
+        setQASuggestionButtonsDisabled(false);
       }
     }
 
@@ -6110,14 +6554,26 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
       const msg = qaHistory[msgIndex];
       if (!msg) return;
       const prevQ = qaHistory[msgIndex - 1]?.role === 'user' ? qaHistory[msgIndex - 1].text : '';
-      createNoteCard({
-        quote: currentDiagnosis?.sentence || qaFocusBlindSpot?.enSpan || '',
-        paraIdx: currentParaIdx,
+      const ctx = qaContext || buildCurrentQaContext();
+      const targetArticle = articles.find(a => a.id === ctx.articleId) || getCurrentArticle();
+      if (!targetArticle) {
+        showToast('未找到可保存笔记的文章', 'error');
+        return;
+      }
+      const card = createNoteCard({
+        quote: ctx.sentence || ctx.focusCorrection?.enSpan || '',
+        paraIdx: typeof ctx.paraIdx === 'number' ? ctx.paraIdx : currentParaIdx,
         note: prevQ ? `追问：${prevQ}` : '',
         aiAnalysis: msg.text,
         color: 'indigo'
-      });
-      showToast('已将 AI 解答存入右侧笔记', 'success');
+      }, targetArticle.id);
+      if (!card) return;
+      if (targetArticle.id === currentArticleId) {
+        switchRightTab('notes');
+        showToast('已将 AI 解答存入右侧笔记', 'success');
+      } else {
+        showToast(`已将 AI 解答存入《${targetArticle.title}》的笔记`, 'success');
+      }
     }
 
     // =========================================================================
@@ -6771,7 +7227,11 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
                 <span class="text-[11px] font-semibold text-muted">${escapeHtml(item.articleTitle || '')}</span>
                 ${tagsHtml}
               </div>
-              <button onclick="deleteLibraryItem('${escapeHtml(item.id)}')" class="text-[11px] text-muted hover:text-vermilion">删除</button>
+              <div class="flex items-center gap-2 shrink-0">
+                <button onclick="playDuoSound('click'); openLibraryItemQA('${escapeHtml(item.id)}')"
+                  class="duo-btn duo-btn-blue px-2.5 py-1 text-[10px]">🤖 AI 追问</button>
+                <button onclick="deleteLibraryItem('${escapeHtml(item.id)}')" class="text-[11px] text-muted hover:text-vermilion">删除</button>
+              </div>
             </div>
 
             <div class="font-serif text-sm leading-relaxed text-ink">${reviewMode ? escapeHtml(item.sentence) : layer1}</div>
@@ -6891,6 +7351,8 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
       root.style.setProperty('--reader-line-height', String(appSettings.global.lineHeight || 1.85));
       root.style.setProperty('--reader-letter-spacing', `${appSettings.global.letterSpacing ?? 0}px`);
       root.style.setProperty('--reader-para-spacing', `${appSettings.global.paragraphSpacing ?? 28}px`);
+      root.style.setProperty('--reader-page-margin', `${appSettings.global.pageMargin ?? 0}px`);
+      root.style.setProperty('--reader-hyphens', appSettings.global.hyphenate ? 'auto' : 'manual');
 
       const dot = document.getElementById('ai-status-dot');
       const txt = document.getElementById('ai-status-text');
@@ -6921,6 +7383,7 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
       const lh = g.lineHeight || 1.85;
       const ls = g.letterSpacing ?? 0;
       const ps = g.paragraphSpacing ?? 28;
+      const pm = g.pageMargin ?? 0;
       const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
       const setTxt = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
       setVal('rt-font', g.fontFamily || 'serif');
@@ -6928,10 +7391,14 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
       setVal('rt-lh', lh);
       setVal('rt-ls', ls);
       setVal('rt-ps', ps);
+      setVal('rt-pm', pm);
       setTxt('rt-fontsize-val', `${fontSize}px`);
       setTxt('rt-lh-val', Number(lh).toFixed(2));
       setTxt('rt-ls-val', `${Number(ls).toFixed(1)}px`);
       setTxt('rt-ps-val', `${ps}px`);
+      setTxt('rt-pm-val', `${pm}px`);
+      const hy = document.getElementById('rt-hyphens');
+      if (hy) hy.checked = !!g.hyphenate;
       const cb = document.getElementById('rt-hide-header');
       if (cb) cb.checked = !!headerHidden;
     }
@@ -6942,6 +7409,8 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
       appSettings.global.lineHeight = 1.85;
       appSettings.global.letterSpacing = 0;
       appSettings.global.paragraphSpacing = 28;
+      appSettings.global.pageMargin = 0;
+      appSettings.global.hyphenate = false;
       saveStorage(KEYS.SETTINGS, appSettings);
       applySettingsToDOM();
       syncSettingsUI();
@@ -7143,6 +7612,9 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
       document.getElementById('cfg-global-ls-val').textContent = `${Number(s.global.letterSpacing ?? 0).toFixed(1)}px`;
       document.getElementById('cfg-global-ps').value = s.global.paragraphSpacing ?? 28;
       document.getElementById('cfg-global-ps-val').textContent = `${s.global.paragraphSpacing ?? 28}px`;
+      document.getElementById('cfg-global-pm').value = s.global.pageMargin ?? 0;
+      document.getElementById('cfg-global-pm-val').textContent = `${s.global.pageMargin ?? 0}px`;
+      document.getElementById('cfg-global-hyphen').checked = !!s.global.hyphenate;
       document.getElementById('cfg-global-wheel').checked = !!s.global.wheelPaging;
       document.getElementById('cfg-global-arrow').checked = !!s.global.arrowPaging;
 
@@ -7212,7 +7684,7 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
       }
       const payload = {
         app: 'ReadCheck',
-        version: '4.1',
+        version: '4.2',
         exportedAt: new Date().toISOString(),
         data: {
           books,
@@ -7220,6 +7692,7 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
           notesByArticle,
           summariesByArticle,
           libraryItems,
+          diagnosisHistory,
           syntaxCache,
           settings: settingsCopy
         }
@@ -7252,6 +7725,7 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
               notesByArticle = d.notesByArticle || {};
               summariesByArticle = d.summariesByArticle || {};
               libraryItems = Array.isArray(d.libraryItems) ? d.libraryItems : [];
+              diagnosisHistory = Array.isArray(d.diagnosisHistory) ? d.diagnosisHistory : [];
               syntaxCache = d.syntaxCache || { ...BUILTIN_SYNTAX_CACHE };
               if (d.settings) appSettings = deepMergeSettings(DEFAULT_SETTINGS, d.settings);
             } else {
@@ -7270,6 +7744,14 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
               });
               const libIds = new Set(libraryItems.map(l => l.id));
               (d.libraryItems || []).forEach(l => { if (!libIds.has(l.id)) libraryItems.unshift(l); });
+              const histIds = new Set(diagnosisHistory.map(h => h.id));
+              (d.diagnosisHistory || []).forEach(h => {
+                if (!h || !h.id || histIds.has(h.id)) return;
+                diagnosisHistory.push(h);
+                histIds.add(h.id);
+              });
+              diagnosisHistory.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+              if (diagnosisHistory.length > MAX_DIAG_HISTORY) diagnosisHistory = diagnosisHistory.slice(0, MAX_DIAG_HISTORY);
               syntaxCache = { ...syntaxCache, ...(d.syntaxCache || {}) };
             }
 
@@ -7278,6 +7760,7 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
             saveStorage(KEYS.NOTES, notesByArticle);
             saveStorage(KEYS.SUMMARIES, summariesByArticle);
             saveStorage(KEYS.LIBRARY, libraryItems);
+            saveStorage(KEYS.DIAG_HISTORY, diagnosisHistory);
             saveStorage(KEYS.SYNTAX, syntaxCache);
             saveStorage(KEYS.SETTINGS, appSettings);
 
@@ -7288,6 +7771,7 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
             renderReader();
             renderRightSidebar();
             updateLibraryBadge();
+            renderDiagnosisHistory();
             syncSettingsUI();
             showToast(mode === 'overwrite' ? '已覆盖恢复全部存档数据' : '存档合并导入成功', 'success');
           };
@@ -8097,6 +8581,96 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
     // =========================================================================
     // 13. BOOTSTRAP
     // =========================================================================
+    let deferredInstallPrompt = null;
+
+    function isStandaloneApp() {
+      return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    }
+
+    function refreshInstallButtons() {
+      const standalone = isStandaloneApp();
+      document.querySelectorAll('.btn-install-app').forEach(btn => {
+        btn.classList.toggle('hidden', standalone);
+      });
+    }
+
+    function initPWAInstall() {
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        refreshInstallButtons();
+      });
+      window.addEventListener('appinstalled', () => {
+        deferredInstallPrompt = null;
+        refreshInstallButtons();
+        showToast('ReadCheck 已安装到桌面', 'success');
+      });
+      refreshInstallButtons();
+    }
+
+    function promptInstallApp() {
+      if (isStandaloneApp()) return;
+      if (deferredInstallPrompt) {
+        const promptEvent = deferredInstallPrompt;
+        deferredInstallPrompt = null;
+        promptEvent.prompt();
+        promptEvent.userChoice?.then(choice => {
+          if (choice?.outcome === 'accepted') showToast('正在安装 ReadCheck...', 'success');
+          refreshInstallButtons();
+        }).catch(() => {});
+        return;
+      }
+      openInstallGuide();
+    }
+
+    function openInstallGuide() {
+      const ua = navigator.userAgent || '';
+      const isIOS = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      const isAndroid = /android/i.test(ua);
+      const steps = isIOS
+        ? [
+            '在 Safari 中打开本页面',
+            '点击底部「分享」按钮（方框带向上箭头）',
+            '选择「添加到主屏幕」，再点「添加」',
+            '之后从主屏幕图标打开，即为无地址栏的全屏应用'
+          ]
+        : isAndroid
+          ? [
+              '在 Chrome / Edge 中打开本页面',
+              '点击右上角菜单（⋮）',
+              '选择「安装应用」或「添加到主屏幕」',
+              '若未看到该选项，请刷新页面后再试一次'
+            ]
+          : [
+              '在 Chrome / Edge 地址栏右侧点击安装图标，或打开浏览器菜单',
+              '选择「安装 ReadCheck」/「添加到主屏幕」',
+              '安装后会以独立窗口运行，并支持离线打开',
+              '若浏览器未显示安装选项，请确认通过 HTTPS（如 GitHub Pages）访问'
+            ];
+      const stepsEl = document.getElementById('install-guide-steps');
+      if (stepsEl) {
+        stepsEl.innerHTML = steps.map((s, i) => `
+          <div class="flex items-start gap-2 p-2 rounded-xl bg-paper border border-line">
+            <span class="shrink-0 w-4.5 h-4.5 rounded-full bg-duoGreen text-white text-[10px] font-black flex items-center justify-center">${i + 1}</span>
+            <span>${s}</span>
+          </div>
+        `).join('');
+      }
+      document.getElementById('install-guide-modal').classList.remove('hidden');
+    }
+
+    function closeInstallGuide() {
+      document.getElementById('install-guide-modal').classList.add('hidden');
+    }
+
+    function registerServiceWorker() {
+      if (!('serviceWorker' in navigator)) return;
+      if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
+      navigator.serviceWorker.register('./service-worker.js').catch((err) => {
+        console.warn('Service worker registration failed:', err);
+      });
+    }
+
     function initApp() {
       try {
         books = loadStorage(KEYS.BOOKS, null);
@@ -8114,6 +8688,8 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
         notesByArticle = loadStorage(KEYS.NOTES, {});
         summariesByArticle = loadStorage(KEYS.SUMMARIES, {});
         libraryItems = loadStorage(KEYS.LIBRARY, []);
+        diagnosisHistory = loadStorage(KEYS.DIAG_HISTORY, []);
+        if (!Array.isArray(diagnosisHistory)) diagnosisHistory = [];
         syntaxCache = { ...BUILTIN_SYNTAX_CACHE, ...loadStorage(KEYS.SYNTAX, {}) };
         appSettings = deepMergeSettings(DEFAULT_SETTINGS, loadStorage(KEYS.SETTINGS, null));
 
@@ -8144,9 +8720,12 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
         switchRightTab('notes');
         renderRightSidebar();
         updateLibraryBadge();
+        renderDiagnosisHistory();
         setupSelectionListeners();
         setupResizersAndShortcuts();
         initFocusInteraction();
+        initPWAInstall();
+        registerServiceWorker();
 
         if ('speechSynthesis' in window) {
           speechSynthesis.onvoiceschanged = () => refreshTtsVoices(false);
