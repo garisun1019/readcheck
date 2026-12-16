@@ -79,6 +79,8 @@
       --reader-font-family: "Nunito", "Merriweather", Georgia, sans-serif;
       --reader-font-size: 19px;
       --reader-line-height: 1.85;
+      --reader-letter-spacing: 0px;
+      --reader-para-spacing: 28px;
     }
 
     html[data-theme="green"] {
@@ -304,6 +306,7 @@
       font-family: var(--reader-font-family);
       font-size: var(--reader-font-size);
       line-height: var(--reader-line-height);
+      letter-spacing: var(--reader-letter-spacing);
     }
 
     /* Focus reading mode: only the paragraph nearest the viewport center stays in full ink */
@@ -314,7 +317,7 @@
     }
     .focus-spacer { height: 42vh; }
     .focus-para {
-      padding: 14px 0;
+      padding: calc(var(--reader-para-spacing, 28px) / 2) 0;
       color: var(--text-muted);
       opacity: 0.42;
       cursor: pointer;
@@ -697,6 +700,49 @@
       }
       #btn-toggle-bottom { display: none !important; }
     }
+
+    /* ==================== HOME VIEW ==================== */
+    #home-view.hidden, #workspace-root.hidden { display: none !important; }
+
+    /* ==================== HIDEABLE HEADER (IMMERSIVE READING) ==================== */
+    #btn-show-header { display: none; }
+    body.header-hidden .app-header { display: none !important; }
+    body.home-active #btn-show-header { display: none !important; }
+    body.header-hidden #btn-show-header { display: flex !important; }
+    body.header-hidden #toast-container { top: 16px; }
+    @media (min-width: 768px) {
+      body.header-hidden #workspace-root { height: 100vh !important; }
+    }
+
+    /* ==================== MOBILE PAGE-TURN CONTROLS ==================== */
+    #mobile-page-controls { display: none; }
+    @media (max-width: 767px) {
+      #workspace-root[data-mobile-tab="reader"] #mobile-page-controls {
+        display: flex;
+        position: absolute;
+        bottom: 14px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 25;
+        max-width: calc(100% - 24px);
+      }
+      #workspace-root[data-mobile-tab="reader"] #reader-pagination-footer { display: none !important; }
+      #workspace-root[data-mobile-tab="reader"] #reader-scroll-container {
+        padding-left: 12px !important;
+        padding-right: 12px !important;
+        padding-bottom: 88px !important;
+      }
+      #paragraph-stage {
+        padding: 16px 14px !important;
+        border-radius: 16px;
+      }
+      .reader-inline-img { margin: 10px auto 4px; border-radius: 10px; }
+      #ai-abort-bar { bottom: 78px !important; }
+      #btn-show-header { top: 10px; right: 10px; }
+    }
+
+    /* ==================== GLOBAL AI TASK ABORT BAR ==================== */
+    #ai-abort-bar:not(.hidden) { display: flex !important; }
   </style>
 </head>
 <body class="h-screen flex flex-col overflow-hidden bg-paper text-ink">
@@ -726,6 +772,12 @@
           <div class="text-[10px] font-bold text-muted">康奈尔精读纠偏</div>
         </div>
       </div>
+
+      <button onclick="playDuoSound('click'); showHome()" title="返回主页"
+        class="duo-btn duo-btn-white px-2.5 py-1.5 text-xs shrink-0 flex items-center gap-1.5">
+        <span>🏠</span>
+        <span class="hidden sm:inline">主页</span>
+      </button>
 
       <button onclick="playDuoSound('click'); openBookshelfModal()" title="打开书架与文库归类"
         class="duo-btn duo-btn-white px-2.5 py-1.5 text-xs shrink-0 flex items-center gap-1.5">
@@ -779,6 +831,11 @@
         🔊
       </button>
 
+      <button id="btn-hide-header" onclick="playDuoSound('click'); setHeaderHidden(true)" title="隐藏顶部菜单栏（沉浸阅读）"
+        class="duo-btn duo-btn-white w-9 h-9 text-sm hidden md:flex items-center justify-center shrink-0">
+        🙈
+      </button>
+
       <button id="btn-theme-toggle" onclick="toggleDayNightTheme()" title="切换日间 / 夜间模式"
         class="duo-btn duo-btn-white w-9 h-9 text-sm flex items-center justify-center shrink-0">
         🌙
@@ -792,8 +849,73 @@
     </div>
   </header>
 
+  <!-- Restore header button when hidden in immersive reading -->
+  <button id="btn-show-header" onclick="playDuoSound('click'); setHeaderHidden(false)" title="显示顶部菜单栏"
+    class="duo-btn duo-btn-white fixed top-3 right-3 z-40 px-3 py-1.5 text-xs items-center gap-1 shadow-lg">
+    <span>👁</span>
+    <span>显示菜单</span>
+  </button>
+
+  <!-- ==================== HOME VIEW ==================== -->
+  <div id="home-view" class="flex-1 overflow-y-auto bg-paper">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-5 sm:space-y-6">
+      <section class="duo-card p-5 sm:p-7 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-12 h-12 rounded-2xl bg-duoGreen border-b-4 border-[#58A700] flex items-center justify-center text-2xl shadow-xs shrink-0">🦉</div>
+            <div class="min-w-0">
+              <h1 class="text-lg sm:text-2xl font-black text-ink leading-tight">ReadCheck 康奈尔精读工作台</h1>
+              <p class="text-xs sm:text-sm font-bold text-muted mt-0.5">边读边记，AI 红笔纠偏，把外刊读透</p>
+            </div>
+          </div>
+          <button onclick="playDuoSound('click'); openSettingsModal('ai')" class="duo-btn duo-btn-white px-3 py-1.5 text-xs shrink-0">⚙ 设置</button>
+        </div>
+
+        <div id="home-resume-card" class="rounded-2xl border-2 border-duoGreen/40 bg-pineBg/50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div id="home-resume-label" class="text-[10px] font-black uppercase tracking-wider text-pine">继续上次阅读</div>
+            <div id="home-resume-title" class="text-sm sm:text-base font-black text-ink truncate mt-0.5">—</div>
+            <div id="home-resume-meta" class="text-[11px] font-bold text-muted mt-0.5"></div>
+          </div>
+          <button id="home-resume-btn" onclick="playDuoSound('pop'); resumeLastReading()" class="duo-btn duo-btn-green px-5 py-2.5 text-sm shrink-0">继续阅读 →</button>
+        </div>
+      </section>
+
+      <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <button onclick="playDuoSound('click'); openBookshelfModal()" class="duo-card p-4 text-left hover:border-duoBlue transition-all space-y-1">
+          <div class="text-2xl">📚</div>
+          <div class="text-xs sm:text-sm font-black text-ink">从书架选文章</div>
+          <div class="text-[10px] sm:text-[11px] font-bold text-muted leading-relaxed">按书册浏览全部精读文章</div>
+        </button>
+        <button onclick="playDuoSound('click'); openImportModal()" class="duo-card p-4 text-left hover:border-duoGreen transition-all space-y-1">
+          <div class="text-2xl">➕</div>
+          <div class="text-xs sm:text-sm font-black text-ink">导入新文章</div>
+          <div class="text-[10px] sm:text-[11px] font-bold text-muted leading-relaxed">网址解析 / 粘贴正文 / 批量导入</div>
+        </button>
+        <a href="https://github.com/garisun1019/readcheck/issues/new" target="_blank" rel="noopener noreferrer" class="duo-card p-4 text-left hover:border-duoPurple transition-all space-y-1 block">
+          <div class="text-2xl">📝</div>
+          <div class="text-xs sm:text-sm font-black text-ink">新需求 · 反馈</div>
+          <div class="text-[10px] sm:text-[11px] font-bold text-muted leading-relaxed">在 GitHub 提交新功能或问题</div>
+        </a>
+        <button onclick="playDuoSound('click'); openLibraryModal()" class="duo-card p-4 text-left hover:border-duoGold transition-all space-y-1">
+          <div class="text-2xl">🎯</div>
+          <div class="text-xs sm:text-sm font-black text-ink">错因积累库 <span id="home-lib-count" class="text-[10px] text-muted">0</span></div>
+          <div class="text-[10px] sm:text-[11px] font-bold text-muted leading-relaxed">复习自测与盲区沉淀</div>
+        </button>
+      </section>
+
+      <section class="duo-card p-4 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-black text-ink">📖 最近阅读 / 全部文章</h2>
+          <button onclick="playDuoSound('click'); openBookshelfModal()" class="text-[11px] font-extrabold text-duoBlue hover:underline shrink-0">打开书架 →</button>
+        </div>
+        <div id="home-recent-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+      </section>
+    </div>
+  </div>
+
   <!-- ==================== MAIN CORNELL WORKSPACE ==================== -->
-  <div id="workspace-root" data-mobile-tab="reader" class="flex-1 flex flex-col min-h-0 overflow-hidden">
+  <div id="workspace-root" data-mobile-tab="reader" class="flex-1 flex flex-col min-h-0 overflow-hidden hidden">
 
     <!-- TOP SECTION: Left Reader + Right Notes/Summary -->
     <div id="top-split-area" class="flex-1 flex flex-col md:flex-row min-h-0 overflow-hidden">
@@ -813,7 +935,7 @@
 
         <!-- Reader Sub-toolbar: Modes + Chunky Duolingo Progress Bar -->
         <div class="shrink-0 px-3.5 sm:px-6 py-2.5 border-b-2 border-line bg-surface flex flex-wrap items-center justify-between gap-3">
-          <!-- 4 Reading Modes -->
+          <!-- 3 Reading Modes -->
           <div class="inline-flex flex-wrap items-center p-1 rounded-2xl bg-paperDark border-2 border-line gap-1">
             <button id="mode-btn-note" onclick="playDuoSound('click'); setReadingMode('note')"
               class="px-3 py-1 rounded-xl text-xs font-extrabold transition-all">
@@ -823,22 +945,24 @@
               class="px-3 py-1 rounded-xl text-xs font-extrabold transition-all">
               🧬 长难句标注
             </button>
-            <button id="mode-btn-pure" onclick="playDuoSound('click'); setReadingMode('pure')"
-              class="px-3 py-1 rounded-xl text-xs font-extrabold transition-all">
-              📖 纯净阅读
-            </button>
             <button id="mode-btn-focus" onclick="playDuoSound('click'); setReadingMode('focus')"
               class="px-3 py-1 rounded-xl text-xs font-extrabold transition-all">
-              🎯 聚焦模式
+              🎯 聚焦阅读
             </button>
           </div>
 
-          <!-- Duolingo Glossy Progress Bar -->
-          <div class="flex items-center gap-2.5 flex-1 min-w-[140px] max-w-[260px]">
-            <div class="duo-progress-track flex-1">
-              <div id="duo-progress-fill" class="duo-progress-fill" style="width: 33%;"></div>
+          <!-- Typography Quick Adjust + Progress Bar -->
+          <div class="flex items-center gap-2 sm:gap-3 flex-1 min-w-[150px] justify-end">
+            <button onclick="playDuoSound('click'); openTypographyModal()" title="调整阅读字体、字号、字距与段距"
+              class="duo-btn duo-btn-white px-2.5 py-1 text-[11px] shrink-0">
+              Aa 排版
+            </button>
+            <div class="flex items-center gap-2.5 flex-1 min-w-[90px] max-w-[240px]">
+              <div class="duo-progress-track flex-1">
+                <div id="duo-progress-fill" class="duo-progress-fill" style="width: 33%;"></div>
+              </div>
+              <span id="para-counter" class="text-xs font-black text-duoGreen shrink-0">1 / 1</span>
             </div>
-            <span id="para-counter" class="text-xs font-black text-duoGreen shrink-0">1 / 1</span>
           </div>
         </div>
 
@@ -883,7 +1007,7 @@
         </div>
 
         <!-- Reader Pagination Footer -->
-        <div class="shrink-0 px-4 sm:px-6 py-3 border-t-2 border-line bg-surface flex items-center justify-between gap-2">
+        <div id="reader-pagination-footer" class="shrink-0 px-4 sm:px-6 py-3 border-t-2 border-line bg-surface flex items-center justify-between gap-2">
           <button id="btn-prev-para" onclick="playDuoSound('click'); navigateParagraph(-1)"
             class="duo-btn duo-btn-white px-4 py-2 text-xs">
             ← 上一段
@@ -893,6 +1017,15 @@
             class="duo-btn duo-btn-green px-5 py-2 text-xs">
             下一段 →
           </button>
+        </div>
+
+        <!-- Mobile Floating Page-Turn Controls -->
+        <div id="mobile-page-controls" class="items-center justify-between gap-2 bg-card border-2 border-line border-b-4 rounded-2xl shadow-lg px-2.5 py-1.5">
+          <button id="mob-prev-para" onclick="playDuoSound('click'); navigateParagraph(-1)"
+            class="px-3 py-2 rounded-xl bg-paperDark text-xs font-black text-ink disabled:opacity-40">← 上一段</button>
+          <span id="mob-para-indicator" class="text-[11px] font-black text-muted px-1 whitespace-nowrap">1 / 1</span>
+          <button id="mob-next-para" onclick="playDuoSound('click'); navigateParagraph(1)"
+            class="px-3 py-2 rounded-xl bg-duoGreen text-white text-xs font-black disabled:opacity-40">下一段 →</button>
         </div>
       </main>
 
@@ -1010,7 +1143,7 @@
               </div>
               <textarea id="input-en-sentence" rows="2"
                 placeholder="在上方划选句子点击「自行翻译」，或双击段落中的句子..."
-                class="w-full font-serif text-xs sm:text-sm leading-relaxed bg-card border-2 border-line rounded-2xl p-2.5 text-ink focus:outline-none focus:border-duoBlue resize-none"></textarea>
+                class="w-full font-serif text-xs sm:text-sm leading-relaxed bg-card border-2 border-line rounded-2xl p-2.5 text-ink focus:outline-none focus:border-duoBlue resize-y min-h-[64px] max-h-[70vh]"></textarea>
             </div>
 
             <div>
@@ -1018,7 +1151,7 @@
               <textarea id="input-zh-trans" rows="3"
                 placeholder="用自己的话写出对这句的理解（哪怕不确定也请写出来，方便 AI 定位偏差）..."
                 onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){ event.preventDefault(); runTranslationDiagnosis(); }"
-                class="w-full text-xs sm:text-sm leading-relaxed bg-card border-2 border-line rounded-2xl p-2.5 text-ink focus:outline-none focus:border-duoBlue resize-none"></textarea>
+                class="w-full text-xs sm:text-sm leading-relaxed bg-card border-2 border-line rounded-2xl p-2.5 text-ink focus:outline-none focus:border-duoBlue resize-y min-h-[84px] max-h-[70vh]"></textarea>
             </div>
 
             <div class="flex items-center justify-between gap-2">
@@ -1212,6 +1345,83 @@
       <button onclick="closeDictPopover(); openSettingsModal('dict')" class="text-[10px] font-bold text-muted hover:text-ink underline decoration-dotted">管理离线词典</button>
       <button onclick="playDuoSound('pop'); saveDictToNote()" class="duo-btn duo-btn-green px-2.5 py-1 text-[11px] shrink-0">+ 存入笔记</button>
     </div>
+  </div>
+
+  <!-- ==================== TYPOGRAPHY QUICK ADJUST MODAL ==================== -->
+  <div id="typography-modal" class="hidden fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-3" onclick="if(event.target===this) closeTypographyModal()">
+    <div class="bg-card rounded-2xl border border-line shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-5 space-y-4 duo-pop-in">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h3 class="text-sm font-bold text-ink">📖 阅读排版调整</h3>
+          <p class="text-[11px] text-muted mt-0.5">调整会立即生效并保存为默认排版（与「设置 → 全局与排版」同步）</p>
+        </div>
+        <button onclick="closeTypographyModal()" class="text-muted hover:text-ink px-2 py-1 rounded-lg hover:bg-paperDark shrink-0">✕</button>
+      </div>
+
+      <div class="space-y-3.5 text-xs">
+        <div>
+          <label class="block text-muted mb-1">英文字体</label>
+          <select id="rt-font" onchange="updateSetting('global','fontFamily',this.value)"
+            class="w-full text-xs bg-paper border border-line rounded-xl px-3 py-2 text-ink">
+            <option value="serif">Merriweather 衬线体（外刊经典）</option>
+            <option value="sans">Inter 无衬线体（现代清爽）</option>
+            <option value="mono">等宽字体（代码/严谨对照）</option>
+          </select>
+        </div>
+        <div>
+          <div class="flex justify-between mb-1">
+            <span class="text-muted">字号</span>
+            <span id="rt-fontsize-val" class="font-mono font-semibold text-ink">19px</span>
+          </div>
+          <input id="rt-fontsize" type="range" min="14" max="30" step="1"
+            oninput="document.getElementById('rt-fontsize-val').textContent=this.value+'px'; updateSetting('global','fontSize',parseInt(this.value))"
+            class="w-full accent-ink" />
+        </div>
+        <div>
+          <div class="flex justify-between mb-1">
+            <span class="text-muted">行距</span>
+            <span id="rt-lh-val" class="font-mono font-semibold text-ink">1.85</span>
+          </div>
+          <input id="rt-lh" type="range" min="1.4" max="2.4" step="0.05"
+            oninput="document.getElementById('rt-lh-val').textContent=Number(this.value).toFixed(2); updateSetting('global','lineHeight',parseFloat(this.value))"
+            class="w-full accent-ink" />
+        </div>
+        <div>
+          <div class="flex justify-between mb-1">
+            <span class="text-muted">字间距</span>
+            <span id="rt-ls-val" class="font-mono font-semibold text-ink">0px</span>
+          </div>
+          <input id="rt-ls" type="range" min="0" max="3" step="0.1"
+            oninput="document.getElementById('rt-ls-val').textContent=Number(this.value).toFixed(1)+'px'; updateSetting('global','letterSpacing',parseFloat(this.value))"
+            class="w-full accent-ink" />
+        </div>
+        <div>
+          <div class="flex justify-between mb-1">
+            <span class="text-muted">段间距（聚焦阅读）</span>
+            <span id="rt-ps-val" class="font-mono font-semibold text-ink">28px</span>
+          </div>
+          <input id="rt-ps" type="range" min="8" max="60" step="2"
+            oninput="document.getElementById('rt-ps-val').textContent=this.value+'px'; updateSetting('global','paragraphSpacing',parseInt(this.value))"
+            class="w-full accent-ink" />
+        </div>
+        <label class="flex items-center justify-between cursor-pointer pt-2.5 border-t border-line">
+          <span class="text-ink font-semibold">隐藏顶部菜单栏（沉浸阅读）</span>
+          <input id="rt-hide-header" type="checkbox" onchange="setHeaderHidden(this.checked)" class="w-4 h-4 accent-ink" />
+        </label>
+      </div>
+
+      <div class="flex items-center justify-between gap-2 pt-1">
+        <button onclick="resetReaderTypography()" class="px-3 py-2 rounded-xl border border-line bg-paper text-xs font-medium text-muted hover:text-ink">恢复默认排版</button>
+        <button onclick="closeTypographyModal()" class="duo-btn duo-btn-blue px-4 py-2 text-xs">完成</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== GLOBAL AI TASK ABORT BAR ==================== -->
+  <div id="ai-abort-bar" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[65] items-center gap-3 px-4 py-2.5 rounded-2xl bg-ink text-paper shadow-2xl border-2 border-white/10">
+    <span class="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin shrink-0"></span>
+    <span id="ai-abort-label" class="text-xs font-extrabold truncate max-w-[58vw]">AI 处理中...</span>
+    <button onclick="abortAllAITasks()" class="px-3 py-1 rounded-xl bg-vermilion text-white text-xs font-black border-b-2 border-[#EA2B2B] hover:opacity-90 shrink-0">■ 中止</button>
   </div>
 
   <!-- ==================== IN-APP CONFIRM MODAL ==================== -->
@@ -1439,7 +1649,7 @@
           <button id="set-nav-global" onclick="switchSettingsTab('global')" class="px-3 py-2 rounded-xl text-left text-xs font-medium whitespace-nowrap transition-all">🎨 全局与排版</button>
           <button id="set-nav-note" onclick="switchSettingsTab('note')" class="px-3 py-2 rounded-xl text-left text-xs font-medium whitespace-nowrap transition-all">📝 笔记模式</button>
           <button id="set-nav-syntax" onclick="switchSettingsTab('syntax')" class="px-3 py-2 rounded-xl text-left text-xs font-medium whitespace-nowrap transition-all">🧬 长难句标注</button>
-          <button id="set-nav-bottom" onclick="switchSettingsTab('bottom')" class="px-3 py-2 rounded-xl text-left text-xs font-medium whitespace-nowrap transition-all">✍️ 纯净与纠偏</button>
+          <button id="set-nav-bottom" onclick="switchSettingsTab('bottom')" class="px-3 py-2 rounded-xl text-left text-xs font-medium whitespace-nowrap transition-all">✍️ 底部纠偏</button>
           <button id="set-nav-data" onclick="switchSettingsTab('data')" class="px-3 py-2 rounded-xl text-left text-xs font-medium whitespace-nowrap transition-all">💾 数据与导出</button>
         </nav>
 
@@ -1808,6 +2018,24 @@
                     oninput="document.getElementById('cfg-global-lh-val').textContent=this.value; updateSetting('global','lineHeight',parseFloat(this.value))"
                     class="w-full" />
                 </div>
+                <div>
+                  <div class="flex justify-between text-xs mb-1">
+                    <span class="text-muted">字间距</span>
+                    <span id="cfg-global-ls-val" class="font-mono font-semibold text-ink">0px</span>
+                  </div>
+                  <input id="cfg-global-ls" type="range" min="0" max="3" step="0.1"
+                    oninput="document.getElementById('cfg-global-ls-val').textContent=Number(this.value).toFixed(1)+'px'; updateSetting('global','letterSpacing',parseFloat(this.value))"
+                    class="w-full" />
+                </div>
+                <div>
+                  <div class="flex justify-between text-xs mb-1">
+                    <span class="text-muted">段间距（聚焦阅读）</span>
+                    <span id="cfg-global-ps-val" class="font-mono font-semibold text-ink">28px</span>
+                  </div>
+                  <input id="cfg-global-ps" type="range" min="8" max="60" step="2"
+                    oninput="document.getElementById('cfg-global-ps-val').textContent=this.value+'px'; updateSetting('global','paragraphSpacing',parseInt(this.value))"
+                    class="w-full" />
+                </div>
               </div>
 
               <div class="pt-2 border-t border-line space-y-2.5 text-xs">
@@ -1886,14 +2114,10 @@
             </div>
           </div>
 
-          <!-- TAB 5: PURE & BOTTOM CORRECTION -->
+          <!-- TAB 5: BOTTOM CORRECTION -->
           <div id="set-panel-bottom" class="hidden space-y-4">
             <div class="p-4 rounded-2xl bg-card border border-line space-y-4 text-xs">
-              <h4 class="text-xs font-bold text-ink">纯净阅读 & 底部纠偏设置</h4>
-              <label class="flex items-center justify-between cursor-pointer">
-                <span>纯净阅读模式下允许划词弹出快捷工具栏</span>
-                <input id="cfg-pure-tb" type="checkbox" onchange="updateSetting('pureMode','allowSelectionToolbar',this.checked)" class="w-4 h-4 accent-ink" />
-              </label>
+              <h4 class="text-xs font-bold text-ink">底部纠偏设置</h4>
               <div>
                 <label class="block text-muted mb-1.5">AI 红笔纠偏严格度</label>
                 <select id="cfg-bot-strict" onchange="updateSetting('bottom','strictness',this.value)"
@@ -2004,6 +2228,10 @@
           </div>
         </div>
         <div class="flex items-center gap-2">
+          <button id="btn-bs-import" onclick="importFromBookshelf()"
+            class="px-3 py-1.5 rounded-xl bg-card border border-line hover:border-ink text-xs font-medium text-ink">
+            + 导入文章
+          </button>
           <button id="btn-ai-classify" onclick="runAIAutoClassifyBooks()"
             class="px-3 py-1.5 rounded-xl bg-ink text-paper text-xs font-semibold hover:opacity-90 disabled:opacity-50 flex items-center gap-1">
             <span>✨</span>
@@ -2335,6 +2563,8 @@
         fontFamily: 'serif',
         fontSize: 19,
         lineHeight: 1.85,
+        letterSpacing: 0,
+        paragraphSpacing: 28,
         wheelPaging: true,
         arrowPaging: true
       },
@@ -2350,9 +2580,6 @@
         showClause: true,
         showModifier: true,
         showIdiom: true
-      },
-      pureMode: {
-        allowSelectionToolbar: true
       },
       bottom: {
         strictness: 'standard',
@@ -2410,7 +2637,14 @@
 
     let currentArticleId = null;
     let currentParaIdx = 0;
-    let readingMode = 'note'; // 'note' | 'syntax' | 'pure' | 'focus'
+    let readingMode = 'note'; // 'note' | 'syntax' | 'focus'
+    let currentView = 'home'; // 'home' | 'reader'
+    let headerHidden = false;
+    let lastReadState = null; // { articleId, paraIdx, ts }
+    let activeNoteTag = null;
+    let renderedNoteTags = [];
+    let activeAITasks = new Map();
+    let aiTaskSeq = 0;
     let rightTab = 'notes';   // 'notes' | 'summary'
     let mobileTab = 'reader'; // 'reader' | 'sidebar' | 'bottom'
     let bottomCollapsed = false;
@@ -2658,6 +2892,50 @@
     // =========================================================================
     // 4. UNIFIED MULTI-MODEL AI ROUTER (OPENAI COMPATIBLE + GEMINI NATIVE)
     // =========================================================================
+    function isAbortError(err) {
+      return !!err && (err.name === 'AbortError' || /aborted|中止/i.test(err.message || ''));
+    }
+
+    function beginAITask(label) {
+      const controller = new AbortController();
+      const id = ++aiTaskSeq;
+      activeAITasks.set(id, { controller, label });
+      renderAIAbortBar();
+      return { id, signal: controller.signal, label };
+    }
+
+    function endAITask(handle) {
+      if (!handle) return;
+      activeAITasks.delete(handle.id);
+      renderAIAbortBar();
+    }
+
+    function renderAIAbortBar() {
+      const bar = document.getElementById('ai-abort-bar');
+      const label = document.getElementById('ai-abort-label');
+      if (!bar) return;
+      if (!activeAITasks.size) {
+        bar.classList.add('hidden');
+        return;
+      }
+      const tasks = [...activeAITasks.values()];
+      if (label) {
+        label.textContent = tasks.length === 1
+          ? `AI 处理中：${tasks[0].label}...`
+          : `AI 处理中（${tasks.length} 项）：${tasks[0].label} 等`;
+      }
+      bar.classList.remove('hidden');
+    }
+
+    function abortAllAITasks() {
+      if (!activeAITasks.size) return;
+      const count = activeAITasks.size;
+      activeAITasks.forEach(t => {
+        try { t.controller.abort(); } catch {}
+      });
+      showToast(`已中止 ${count} 个 AI 任务`, 'info');
+    }
+
     function formatFriendlyAIError(status, errTxt, isCustom) {
       if (status === 401 || status === 403) {
         return isCustom
@@ -2689,15 +2967,17 @@
       throw new Error('模型返回内容无法解析为合法 JSON，请重试或更换更稳定的模型。');
     }
 
-    async function executeGeminiFetch(apiUrl, payload, expectJson, isCustom) {
+    async function executeGeminiFetch(apiUrl, payload, expectJson, isCustom, signal = null) {
       let res;
       try {
         res = await fetch(apiUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
+          body: JSON.stringify(payload),
+          signal: signal || undefined
         });
-      } catch {
+      } catch (err) {
+        if (isAbortError(err)) throw err;
         throw new Error('无法连接到 Gemini 接口（可能是网络或跨域限制），请检查网络或更换模型。');
       }
       if (!res.ok) {
@@ -2710,7 +2990,7 @@
       return expectJson ? extractJsonFromText(text) : text.trim();
     }
 
-    async function callAI({ task = 'default', profileOverride = null, systemPrompt, userPrompt, responseSchema = null }) {
+    async function callAI({ task = 'default', profileOverride = null, systemPrompt, userPrompt, responseSchema = null, signal = null }) {
       const aiCfg = profileOverride || resolveAIProfileForTask(task);
       const temp = typeof aiCfg.temperature === 'number' ? aiCfg.temperature : 0.3;
 
@@ -2726,7 +3006,7 @@
           payload.generationConfig.responseMimeType = "application/json";
           payload.generationConfig.responseSchema = responseSchema;
         }
-        return await executeGeminiFetch(apiUrl, payload, !!responseSchema, false);
+        return await executeGeminiFetch(apiUrl, payload, !!responseSchema, false, signal);
       }
 
       const baseUrl = (aiCfg.baseUrl || '').trim().replace(/\/+$/, '');
@@ -2750,7 +3030,7 @@
           payload.generationConfig.responseMimeType = "application/json";
           payload.generationConfig.responseSchema = responseSchema;
         }
-        return await executeGeminiFetch(apiUrl, payload, !!responseSchema, true);
+        return await executeGeminiFetch(apiUrl, payload, !!responseSchema, true, signal);
       }
 
       const endpoint = /\/chat\/completions$/i.test(baseUrl) ? baseUrl : `${baseUrl}/chat/completions`;
@@ -2781,7 +3061,8 @@
         const res = await fetch(endpoint, {
           method: 'POST',
           headers,
-          body: JSON.stringify(buildBody(useResponseFormat))
+          body: JSON.stringify(buildBody(useResponseFormat)),
+          signal: signal || undefined
         });
         if (!res.ok) {
           const errTxt = await res.text();
@@ -2799,6 +3080,7 @@
       try {
         return await doOpenAIFetch(!!responseSchema);
       } catch (err) {
+        if (isAbortError(err)) throw err;
         if (err.name === 'TypeError' && /fetch/i.test(err.message)) {
           throw new Error('网络请求被拦截（可能是浏览器 CORS 跨域限制或地址不可达），请检查 Base URL 或更换支持跨域的接口。');
         }
@@ -2827,10 +3109,143 @@
       if (bsBadge) bsBadge.textContent = articles.length;
     }
 
+    function saveLastRead() {
+      const art = getCurrentArticle();
+      if (!art) return;
+      lastReadState = {
+        articleId: art.id,
+        paraIdx: Math.max(0, Math.min(art.paragraphs.length - 1, currentParaIdx || 0)),
+        ts: Date.now()
+      };
+      art.lastOpenedAt = lastReadState.ts;
+      saveStorage(KEYS.ARTICLES, articles);
+      saveStorage('rc_last_read_v1', lastReadState);
+    }
+
+    function applyHeaderVisibility() {
+      const hide = headerHidden && currentView === 'reader';
+      document.body.classList.toggle('header-hidden', hide);
+      const cb = document.getElementById('rt-hide-header');
+      if (cb) cb.checked = !!headerHidden;
+    }
+
+    function setHeaderHidden(hidden, silent = false) {
+      headerHidden = !!hidden;
+      saveStorage('rc_header_hidden_v1', headerHidden);
+      applyHeaderVisibility();
+      if (!silent) {
+        showToast(headerHidden ? '已隐藏顶部菜单栏，点击右上角「显示菜单」可恢复' : '已显示顶部菜单栏', 'info');
+      }
+    }
+
+    function showReaderView() {
+      currentView = 'reader';
+      document.getElementById('home-view')?.classList.add('hidden');
+      document.getElementById('workspace-root')?.classList.remove('hidden');
+      document.body.classList.remove('home-active');
+      applyHeaderVisibility();
+    }
+
+    function showHome() {
+      currentView = 'home';
+      document.getElementById('workspace-root')?.classList.add('hidden');
+      document.getElementById('home-view')?.classList.remove('hidden');
+      document.body.classList.add('home-active');
+      applyHeaderVisibility();
+      renderHome();
+      const hv = document.getElementById('home-view');
+      if (hv) hv.scrollTop = 0;
+    }
+
+    function renderHome() {
+      const libCount = document.getElementById('home-lib-count');
+      if (libCount) libCount.textContent = libraryItems.length;
+      const resumeArt = lastReadState ? articles.find(a => a.id === lastReadState.articleId) : null;
+      const labelEl = document.getElementById('home-resume-label');
+      const titleEl = document.getElementById('home-resume-title');
+      const metaEl = document.getElementById('home-resume-meta');
+      const btn = document.getElementById('home-resume-btn');
+      if (resumeArt) {
+        const pIdx = Math.min(resumeArt.paragraphs.length - 1, Math.max(0, Number(lastReadState.paraIdx) || 0));
+        const dt = new Date(lastReadState.ts || Date.now());
+        const pad = n => String(n).padStart(2, '0');
+        labelEl.textContent = '继续上次阅读';
+        titleEl.textContent = resumeArt.title;
+        metaEl.textContent = `上次读到第 ${pIdx + 1} / ${resumeArt.paragraphs.length} 段 · ${dt.getMonth() + 1}月${dt.getDate()}日 ${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+        btn.textContent = '继续阅读 →';
+      } else if (articles.length) {
+        labelEl.textContent = '开始精读';
+        titleEl.textContent = articles[0].title;
+        metaEl.textContent = `共 ${articles.length} 篇文章 · 从第 1 段开始`;
+        btn.textContent = '开始阅读 →';
+      } else {
+        labelEl.textContent = '还没有文章';
+        titleEl.textContent = '先导入一篇英文文章吧';
+        metaEl.textContent = '';
+        btn.textContent = '导入文章 →';
+      }
+
+      const listEl = document.getElementById('home-recent-list');
+      if (!listEl) return;
+      if (!articles.length) {
+        listEl.innerHTML = `<div class="text-center py-6 text-xs text-muted col-span-2">书架空空如也，点击上方「导入新文章」开始精读。</div>`;
+        return;
+      }
+      const sorted = [...articles].sort((a, b) => (b.lastOpenedAt || 0) - (a.lastOpenedAt || 0));
+      listEl.innerHTML = sorted.map(a => {
+        const book = books.find(b => b.id === a.bookId);
+        const nCount = (notesByArticle[a.id] || []).length;
+        const isLast = resumeArt && a.id === resumeArt.id;
+        return `
+          <button onclick="playDuoSound('click'); openArticleInReader('${escapeHtml(a.id)}', 0)"
+            class="p-3 rounded-xl bg-paper/70 border-2 ${isLast ? 'border-duoGreen/70' : 'border-line'} hover:border-duoBlue text-left flex flex-col gap-1 transition-all">
+            <div class="flex items-center gap-1.5 min-w-0">
+              ${isLast ? '<span class="px-1.5 py-0.5 rounded bg-pineBg text-pine text-[9px] font-black shrink-0">上次在读</span>' : ''}
+              <span class="text-xs font-black text-ink truncate">${escapeHtml(a.title)}</span>
+            </div>
+            <div class="text-[10px] font-bold text-muted truncate">${escapeHtml(book?.title || '未归类')} · ${a.paragraphs.length} 段 · ${nCount} 条笔记</div>
+          </button>`;
+      }).join('');
+    }
+
+    function openArticleInReader(articleId, paraIdx = 0) {
+      const art = articles.find(a => a.id === articleId);
+      if (!art) return;
+      showReaderView();
+      currentArticleId = art.id;
+      currentParaIdx = Math.max(0, Math.min(art.paragraphs.length - 1, Number(paraIdx) || 0));
+      activeNoteTag = null;
+      renderArticleSelector();
+      renderReader();
+      renderRightSidebar();
+      const scroller = document.getElementById('reader-scroll-container');
+      if (scroller) scroller.scrollTop = 0;
+      const stage = document.getElementById('paragraph-stage');
+      if (stage) {
+        stage.classList.remove('reader-fade-in');
+        void stage.offsetWidth;
+        stage.classList.add('reader-fade-in');
+      }
+      if (window.innerWidth < 768) switchMobileTab('reader');
+      saveLastRead();
+    }
+
+    function resumeLastReading() {
+      const art = lastReadState && articles.find(a => a.id === lastReadState.articleId);
+      if (art) {
+        openArticleInReader(art.id, lastReadState.paraIdx || 0);
+      } else if (articles.length) {
+        openArticleInReader(articles[0].id, 0);
+      } else {
+        openImportModal();
+      }
+    }
+
     function selectArticle(id) {
       if (!id) return;
       const targetArt = articles.find(a => a.id === id);
       if (!targetArt) return;
+      showReaderView();
 
       const overlay = document.getElementById('reader-switch-overlay');
       const titleEl = document.getElementById('reader-switch-title');
@@ -2845,6 +3260,7 @@
       articleSwitchTimer = setTimeout(() => {
         currentArticleId = id;
         currentParaIdx = 0;
+        activeNoteTag = null;
         renderArticleSelector();
         renderReader();
         renderRightSidebar();
@@ -2857,13 +3273,15 @@
           void stage.offsetWidth;
           stage.classList.add('reader-fade-in');
         }
+        saveLastRead();
         articleSwitchTimer = null;
       }, 240);
     }
 
     function setReadingMode(mode) {
+      if (mode === 'pure') mode = 'note';
       readingMode = mode;
-      ['note', 'syntax', 'pure', 'focus'].forEach(m => {
+      ['note', 'syntax', 'focus'].forEach(m => {
         const btn = document.getElementById(`mode-btn-${m}`);
         if (!btn) return;
         btn.className = m === mode
@@ -2888,6 +3306,12 @@
       document.getElementById('para-counter').textContent = `${currentParaIdx + 1} / ${art.paragraphs.length}`;
       document.getElementById('btn-prev-para').disabled = currentParaIdx === 0;
       document.getElementById('btn-next-para').disabled = currentParaIdx >= art.paragraphs.length - 1;
+      const mobPrev = document.getElementById('mob-prev-para');
+      const mobNext = document.getElementById('mob-next-para');
+      const mobInd = document.getElementById('mob-para-indicator');
+      if (mobPrev) mobPrev.disabled = currentParaIdx === 0;
+      if (mobNext) mobNext.disabled = currentParaIdx >= art.paragraphs.length - 1;
+      if (mobInd) mobInd.textContent = `${currentParaIdx + 1} / ${art.paragraphs.length}`;
 
       // Update Duolingo Glossy Progress Bar
       const pct = Math.max(8, Math.round(((currentParaIdx + 1) / Math.max(1, art.paragraphs.length)) * 100));
@@ -2913,6 +3337,7 @@
       if (next < 0 || next >= art.paragraphs.length) return;
       currentParaIdx = next;
       renderReader();
+      saveLastRead();
       const stage = document.getElementById('paragraph-stage');
       if (stage) {
         stage.classList.remove('reader-fade-in');
@@ -2941,6 +3366,7 @@
       }
       currentParaIdx = idx;
       renderReader();
+      saveLastRead();
     }
 
     let focusScrollLockUntil = 0;
@@ -2987,6 +3413,7 @@
       currentParaIdx = idx;
       updateFocusClasses();
       updateReaderProgress(art);
+      saveLastRead();
       if (smooth) scrollFocusTo(idx, true);
     }
 
@@ -3096,7 +3523,7 @@
         }
       }
 
-      // Note mode or Pure mode (highlight saved note quotes in Note mode)
+      // Note mode (highlight saved note quotes)
       if (readingMode === 'note') {
         const notes = (notesByArticle[art.id] || []).filter(n => n.quote && text.includes(n.quote));
         if (notes.length) {
@@ -3169,10 +3596,12 @@
       banner.classList.remove('hidden');
       banner.classList.add('flex');
       btn.disabled = true;
+      const taskHandle = beginAITask('长难句分析');
 
       try {
         const res = await callAI({
           task: 'syntax',
+          signal: taskHandle.signal,
           systemPrompt: `你是英语长难句语法解析专家。请将给定英文段落按顺序切分为若干片段，拼接后必须完整还原原文（含空格与标点）。
 返回严格 JSON：{ "chunks": [ { "text": "原片段", "role": "main|clause|modifier|idiom|plain", "note": "简洁中文语法或熟词僻义说明（plain可为空）" } ] }`,
           userPrompt: `请解析以下段落：\n${text}`,
@@ -3202,8 +3631,10 @@
           showToast('本段长难句语法标注完成', 'success');
         }
       } catch (err) {
-        showToast(`句法分析失败：${err.message}`, 'error');
+        if (isAbortError(err)) showToast('已中止长难句分析', 'info');
+        else showToast(`句法分析失败：${err.message}`, 'error');
       } finally {
+        endAITask(taskHandle);
         banner.classList.add('hidden');
         banner.classList.remove('flex');
         btn.disabled = false;
@@ -3252,10 +3683,6 @@
         const sel = window.getSelection();
         const text = sel ? sel.toString().trim() : '';
         if (!text || text.length < 2 || !stage.contains(sel.anchorNode)) {
-          hideFloatingToolbar();
-          return;
-        }
-        if (readingMode === 'pure' && !appSettings.pureMode.allowSelectionToolbar) {
           hideFloatingToolbar();
           return;
         }
@@ -3346,25 +3773,35 @@
       pop.style.top = `${top}px`;
 
       try {
-        const trans = appSettings.translate?.provider === 'niutrans'
-          ? await niutransTranslate(text)
-          : await callAI({
-              task: 'stdTranslate',
-              systemPrompt: '你是资深英汉翻译专家。请结合所在段落语境，直接给出选中英文词组或句子的精准、地道中文翻译，不要多余寒暄。如果是熟词僻义，可在括号内极简注明本语境词义。',
-              userPrompt: `【所在段落】\n${getCurrentParagraphText()}\n\n【需要翻译的片段】\n${text}`
-            });
-        popoverContext.translation = trans;
-        document.getElementById('std-trans-result').textContent = trans;
-        document.getElementById('std-trans-actions').classList.remove('hidden');
-        if (popoverContext.noteId) upsertStdTransNote(false);
+        const taskHandle = beginAITask(appSettings.translate?.provider === 'niutrans' ? '划词翻译（小牛）' : '划词标准翻译');
+        try {
+          const trans = appSettings.translate?.provider === 'niutrans'
+            ? await niutransTranslate(text, taskHandle.signal)
+            : await callAI({
+                task: 'stdTranslate',
+                signal: taskHandle.signal,
+                systemPrompt: '你是资深英汉翻译专家。请结合所在段落语境，直接给出选中英文词组或句子的精准、地道中文翻译，不要多余寒暄。如果是熟词僻义，可在括号内极简注明本语境词义。',
+                userPrompt: `【所在段落】\n${getCurrentParagraphText()}\n\n【需要翻译的片段】\n${text}`
+              });
+          popoverContext.translation = trans;
+          document.getElementById('std-trans-result').textContent = trans;
+          document.getElementById('std-trans-actions').classList.remove('hidden');
+          if (popoverContext.noteId) upsertStdTransNote(false);
+        } finally {
+          endAITask(taskHandle);
+        }
       } catch (err) {
-        document.getElementById('std-trans-result').innerHTML = `
+        if (isAbortError(err)) {
+          document.getElementById('std-trans-result').innerHTML = `<div class="text-muted text-xs font-bold py-1">已中止翻译</div>`;
+        } else {
+          document.getElementById('std-trans-result').innerHTML = `
           <div class="text-vermilion text-xs space-y-2">
             <div>翻译失败：${escapeHtml(err.message)}</div>
             <button onclick="closeStdTransPopover(); openSettingsModal('tts')" class="px-2.5 py-1 rounded-lg bg-vermilion text-white text-[11px] font-medium">
               前往配置翻译 / API Key
             </button>
           </div>`;
+        }
       } finally {
         document.getElementById('std-trans-loading').classList.add('hidden');
       }
@@ -3632,7 +4069,7 @@
       document.getElementById('tts-minimax-wrap')?.classList.toggle('hidden', provider !== 'minimax');
     }
 
-    async function niutransTranslate(text) {
+    async function niutransTranslate(text, signal = null) {
       const cfg = appSettings.translate?.niutrans || {};
       const key = (cfg.apiKey || '').trim();
       if (!key) throw new Error('尚未填写小牛翻译 API Key');
@@ -3648,9 +4085,11 @@
         res = await fetch(base, {
           method: 'POST',
           headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
-          body: body.toString()
+          body: body.toString(),
+          signal: signal || undefined
         });
-      } catch {
+      } catch (err) {
+        if (isAbortError(err)) throw err;
         throw new Error('无法连接小牛翻译（可能是网络或跨域限制），可在设置中填写自建转发地址');
       }
       const raw = await res.text();
@@ -4630,7 +5069,17 @@
         : 'px-3 py-1 rounded-xl text-xs font-bold text-muted hover:text-ink transition-all';
     }
 
-    function createNoteCard({ quote = '', paraIdx = null, userTrans = '', stdTrans = '', unclearParts = [], note = '', aiAnalysis = '', knowledgePoint = '', color = 'amber' }) {
+    function normalizeNoteTags(tags) {
+      if (!Array.isArray(tags)) return [];
+      const out = [];
+      tags.forEach(t => {
+        const clean = String(t ?? '').trim().replace(/^#+/, '').slice(0, 20);
+        if (clean && !out.includes(clean)) out.push(clean);
+      });
+      return out;
+    }
+
+    function createNoteCard({ quote = '', paraIdx = null, userTrans = '', stdTrans = '', unclearParts = [], note = '', aiAnalysis = '', knowledgePoint = '', color = 'amber', tags = [] }) {
       const art = getCurrentArticle();
       if (!notesByArticle[art.id]) notesByArticle[art.id] = [];
       const card = {
@@ -4644,6 +5093,7 @@
         aiAnalysis,
         knowledgePoint,
         color,
+        tags: normalizeNoteTags(tags),
         createdAt: Date.now()
       };
       notesByArticle[art.id].unshift(card);
@@ -4664,6 +5114,36 @@
       item[field] = value;
       saveStorage(KEYS.NOTES, notesByArticle);
       if (field === 'color') renderReader();
+    }
+
+    function addNoteTagFromInput(noteId) {
+      const art = getCurrentArticle();
+      const item = (notesByArticle[art.id] || []).find(n => n.id === noteId);
+      const inp = document.getElementById(`note-tag-input-${noteId}`);
+      if (!item || !inp) return;
+      const raw = inp.value.trim();
+      if (!raw) return;
+      const incoming = raw.split(/[,，、]+/).map(s => s.trim()).filter(Boolean);
+      item.tags = normalizeNoteTags([...(Array.isArray(item.tags) ? item.tags : []), ...incoming]);
+      saveStorage(KEYS.NOTES, notesByArticle);
+      renderRightSidebar();
+      setTimeout(() => document.getElementById(`note-tag-input-${noteId}`)?.focus(), 30);
+    }
+
+    function removeNoteTag(noteId, tagIdx) {
+      const art = getCurrentArticle();
+      const item = (notesByArticle[art.id] || []).find(n => n.id === noteId);
+      if (!item || !Array.isArray(item.tags)) return;
+      item.tags.splice(tagIdx, 1);
+      saveStorage(KEYS.NOTES, notesByArticle);
+      renderRightSidebar();
+    }
+
+    function toggleNoteTagFilterByIndex(idx) {
+      const tag = renderedNoteTags[idx];
+      if (!tag) return;
+      activeNoteTag = activeNoteTag === tag ? null : tag;
+      renderRightSidebar();
     }
 
     function removeNoteUnclearPart(noteId, idx) {
@@ -4704,11 +5184,13 @@
 
       const btn = document.getElementById(`btn-note-ai-${noteId}`);
       if (btn) { btn.disabled = true; btn.textContent = '分析中...'; }
+      const taskHandle = beginAITask('笔记 AI 分析');
 
       try {
         const paraCtx = typeof item.paraIdx === 'number' ? (art.paragraphs[item.paraIdx] || '') : getCurrentParagraphText();
         const res = await callAI({
           task: 'noteAnalysis',
+          signal: taskHandle.signal,
           systemPrompt: `你是精炼高效的英语精读导师。请结合原句、用户批注与用户自选的难点，提炼核心知识点并补充简明说明。
 【严格要求】输出必须保持极简、一针见血，不要长篇大论。
 返回 JSON：{
@@ -4739,8 +5221,10 @@
         renderRightSidebar();
         showToast('知识点分析完成，已同步至「文章总结」', 'success');
       } catch (err) {
-        showToast(`AI 分析失败：${err.message}`, 'error');
+        if (isAbortError(err)) showToast('已中止笔记 AI 分析', 'info');
+        else showToast(`AI 分析失败：${err.message}`, 'error');
       } finally {
+        endAITask(taskHandle);
         const b = document.getElementById(`btn-note-ai-${noteId}`);
         if (b) { b.disabled = false; b.textContent = '✨ AI 分析'; }
       }
@@ -4941,6 +5425,11 @@
       }
 
       const listEl = document.getElementById('right-panel-notes');
+      const allTags = [];
+      notes.forEach(n => normalizeNoteTags(n.tags).forEach(t => { if (!allTags.includes(t)) allTags.push(t); }));
+      renderedNoteTags = allTags;
+      if (activeNoteTag && !allTags.includes(activeNoteTag)) activeNoteTag = null;
+
       if (!notes.length) {
         listEl.innerHTML = `
           <div class="h-full min-h-[160px] flex flex-col items-center justify-center text-center p-5 text-muted">
@@ -4949,10 +5438,21 @@
             <div class="text-[11px] mt-1">在左侧划选句子点击「加入笔记」，或点击上方「+ 自由笔记」。</div>
           </div>`;
       } else {
-        listEl.innerHTML = notes.map(n => {
+        const filterHtml = allTags.length ? `
+          <div class="flex flex-wrap items-center gap-1.5 pb-1">
+            <button onclick="activeNoteTag=null; renderRightSidebar();"
+              class="px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${!activeNoteTag ? 'bg-ink text-paper border-ink' : 'bg-card text-muted border-line hover:text-ink'}">全部标签</button>
+            ${allTags.map((t, idx) => `
+              <button onclick="toggleNoteTagFilterByIndex(${idx})"
+                class="px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${activeNoteTag === t ? 'bg-duoBlue text-white border-duoBlue' : 'bg-card text-muted border-line hover:text-ink'}">#${escapeHtml(t)}</button>
+            `).join('')}
+          </div>` : '';
+        const visibleNotes = activeNoteTag ? notes.filter(n => normalizeNoteTags(n.tags).includes(activeNoteTag)) : notes;
+        const cardsHtml = visibleNotes.length ? visibleNotes.map(n => {
           const hasPara = typeof n.paraIdx === 'number';
           const expandTrans = appSettings.noteMode.expandTranslation;
           const unclear = Array.isArray(n.unclearParts) ? n.unclearParts : [];
+          const tags = normalizeNoteTags(n.tags);
           return `
             <div id="note-card-${escapeHtml(n.id)}" class="bg-card rounded-xl border border-line p-3.5 shadow-2xs space-y-2.5 transition-all">
               <div class="flex items-center justify-between gap-2">
@@ -5014,13 +5514,30 @@
                 </div>
               ` : ''}
 
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${tags.map((t, tagIdx) => `
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-duoBlue/10 text-duoBlue text-[10px] font-extrabold border border-duoBlue/25">
+                    <span>#${escapeHtml(t)}</span>
+                    <button onclick="removeNoteTag('${escapeHtml(n.id)}', ${tagIdx})" class="hover:text-vermilion">×</button>
+                  </span>
+                `).join('')}
+                <div class="inline-flex items-center gap-1">
+                  <input id="note-tag-input-${escapeHtml(n.id)}" type="text" placeholder="+ 标签" maxlength="20"
+                    onkeydown="if(event.key==='Enter'){event.preventDefault(); addNoteTagFromInput('${escapeHtml(n.id)}');}"
+                    class="w-16 text-[10px] bg-paper border border-line rounded-full px-2 py-0.5 text-ink focus:outline-none focus:border-duoBlue" />
+                  <button onclick="addNoteTagFromInput('${escapeHtml(n.id)}')" title="添加标签"
+                    class="px-1.5 py-0.5 rounded-full bg-paperDark text-[10px] font-black text-muted hover:text-ink">＋</button>
+                </div>
+              </div>
+
               <textarea id="note-ta-${escapeHtml(n.id)}" rows="2"
                 oninput="updateNoteField('${escapeHtml(n.id)}', 'note', this.value)"
                 placeholder="写下你的批注、词义联想或句法心得..."
                 class="w-full text-xs text-ink bg-paper/70 border border-line/80 rounded-lg p-2 focus:outline-none focus:border-ink resize-none">${escapeHtml(n.note || '')}</textarea>
             </div>
           `;
-        }).join('');
+        }).join('') : `<div class="text-[11px] text-muted py-6 text-center bg-paper/60 rounded-xl border border-dashed border-line">标签「#${escapeHtml(activeNoteTag || '')}」下暂时没有笔记</div>`;
+        listEl.innerHTML = filterHtml + cardsHtml;
       }
 
       renderSummaryPanel();
@@ -5031,9 +5548,11 @@
       const btn = document.getElementById('btn-ai-summary');
       btn.disabled = true;
       btn.textContent = '生成导图中...';
+      const taskHandle = beginAITask('生成梗概与思维导图');
       try {
         const res = await callAI({
           task: 'summary',
+          signal: taskHandle.signal,
           systemPrompt: `你是英文精读与逻辑拆解导师。请用中文为这篇文章生成梗概与「思维导图」结构的论点梳理。
 必须严格返回 JSON：
 {
@@ -5100,8 +5619,10 @@
         renderSummaryPanel();
         showToast('文章梗概与论点思维导图已生成', 'success');
       } catch (err) {
-        showToast(`总结生成失败：${err.message}`, 'error');
+        if (isAbortError(err)) showToast('已中止生成梗概与导图', 'info');
+        else showToast(`总结生成失败：${err.message}`, 'error');
       } finally {
+        endAITask(taskHandle);
         btn.disabled = false;
         renderSummaryPanel();
       }
@@ -5185,10 +5706,12 @@
         strict: '严格考据风格：细究时态、语气、修饰关系与隐含逻辑。'
       };
       const strictGuide = strictMap[appSettings.bottom.strictness] || strictMap.standard;
+      const taskHandle = beginAITask('红笔纠偏诊断');
 
       try {
         const res = await callAI({
           task: 'diagnosis',
+          signal: taskHandle.signal,
           systemPrompt: `你是顶级英文精读与翻译纠偏教练。${strictGuide}
 请结合所在段落语境，诊断用户的中文翻译哪里理解错了，并严格返回以下 JSON 结构：
 {
@@ -5264,10 +5787,16 @@
           awardXP(15, '完成纠偏');
         }
       } catch (err) {
-        playDuoSound('error');
-        document.getElementById('diag-error-msg').textContent = err.message;
-        document.getElementById('diag-error').classList.remove('hidden');
+        if (isAbortError(err)) {
+          document.getElementById('diag-empty').classList.remove('hidden');
+          showToast('已中止红笔纠偏', 'info');
+        } else {
+          playDuoSound('error');
+          document.getElementById('diag-error-msg').textContent = err.message;
+          document.getElementById('diag-error').classList.remove('hidden');
+        }
       } finally {
+        endAITask(taskHandle);
         document.getElementById('diag-loading').classList.add('hidden');
         btn.disabled = false;
         label.textContent = '检查并 AI 红笔纠偏';
@@ -5547,11 +6076,13 @@
       const btn = document.getElementById('btn-qa-send');
       btn.disabled = true;
       btn.textContent = '思考中...';
+      const taskHandle = beginAITask('AI 追问');
 
       try {
         const ctxSentence = currentDiagnosis?.sentence || document.getElementById('input-en-sentence').value.trim();
         const ans = await callAI({
           task: 'qa',
+          signal: taskHandle.signal,
           systemPrompt: '你是耐心、精炼的英语精读助教。请结合当前英文句子、段落语境与用户刚才的纠偏记录，用清晰易懂的中文直接解答用户的追问，避免冗长客套。',
           userPrompt: `【所在段落】${getCurrentParagraphText()}
 【讨论句子】${ctxSentence || '（当前段落）'}
@@ -5562,9 +6093,14 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
         playDuoSound('pop');
         renderQAMessages();
       } catch (err) {
-        qaHistory.push({ role: 'assistant', text: `回答失败：${err.message}` });
+        if (isAbortError(err)) {
+          qaHistory.push({ role: 'assistant', text: '（已中止本次回答）' });
+        } else {
+          qaHistory.push({ role: 'assistant', text: `回答失败：${err.message}` });
+        }
         renderQAMessages();
       } finally {
+        endAITask(taskHandle);
         btn.disabled = false;
         btn.textContent = '发送';
       }
@@ -5587,7 +6123,7 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
     // =========================================================================
     // 9. URL PARSER & ARTICLE IMPORT MODAL (SINGLE + BATCH)
     // =========================================================================
-    function openImportModal() {
+    function openImportModal(preferredBookId = undefined) {
       document.getElementById('import-modal').classList.remove('hidden');
       const optsHtml = books.map(b => `<option value="${escapeHtml(b.id)}">${escapeHtml(b.title)}</option>`).join('') +
         `<option value="">未归类</option>`;
@@ -5595,6 +6131,11 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
       const batchSel = document.getElementById('imp-batch-book-select');
       if (sel) sel.innerHTML = optsHtml;
       if (batchSel) batchSel.innerHTML = optsHtml;
+      const hasPref = preferredBookId !== undefined && preferredBookId !== null;
+      const validPref = hasPref && (preferredBookId === '' || books.some(b => b.id === preferredBookId));
+      const defaultBookId = validPref ? preferredBookId : (books[0]?.id || '');
+      if (sel) sel.value = defaultBookId;
+      if (batchSel) batchSel.value = defaultBookId;
       switchImportTab('url');
       renderBatchQueue();
     }
@@ -6348,6 +6889,8 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
       root.style.setProperty('--reader-font-family', fontMap[appSettings.global.fontFamily] || fontMap.serif);
       root.style.setProperty('--reader-font-size', `${appSettings.global.fontSize || 19}px`);
       root.style.setProperty('--reader-line-height', String(appSettings.global.lineHeight || 1.85));
+      root.style.setProperty('--reader-letter-spacing', `${appSettings.global.letterSpacing ?? 0}px`);
+      root.style.setProperty('--reader-para-spacing', `${appSettings.global.paragraphSpacing ?? 28}px`);
 
       const dot = document.getElementById('ai-status-dot');
       const txt = document.getElementById('ai-status-text');
@@ -6360,6 +6903,49 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
         dot.className = 'w-1.5 h-1.5 rounded-full bg-amberText shrink-0';
         txt.textContent = '内置 Gemini';
       }
+      syncTypographyUI();
+    }
+
+    function openTypographyModal() {
+      syncTypographyUI();
+      document.getElementById('typography-modal').classList.remove('hidden');
+    }
+
+    function closeTypographyModal() {
+      document.getElementById('typography-modal').classList.add('hidden');
+    }
+
+    function syncTypographyUI() {
+      const g = appSettings.global || {};
+      const fontSize = g.fontSize || 19;
+      const lh = g.lineHeight || 1.85;
+      const ls = g.letterSpacing ?? 0;
+      const ps = g.paragraphSpacing ?? 28;
+      const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
+      const setTxt = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+      setVal('rt-font', g.fontFamily || 'serif');
+      setVal('rt-fontsize', fontSize);
+      setVal('rt-lh', lh);
+      setVal('rt-ls', ls);
+      setVal('rt-ps', ps);
+      setTxt('rt-fontsize-val', `${fontSize}px`);
+      setTxt('rt-lh-val', Number(lh).toFixed(2));
+      setTxt('rt-ls-val', `${Number(ls).toFixed(1)}px`);
+      setTxt('rt-ps-val', `${ps}px`);
+      const cb = document.getElementById('rt-hide-header');
+      if (cb) cb.checked = !!headerHidden;
+    }
+
+    function resetReaderTypography() {
+      appSettings.global.fontFamily = 'serif';
+      appSettings.global.fontSize = 19;
+      appSettings.global.lineHeight = 1.85;
+      appSettings.global.letterSpacing = 0;
+      appSettings.global.paragraphSpacing = 28;
+      saveStorage(KEYS.SETTINGS, appSettings);
+      applySettingsToDOM();
+      syncSettingsUI();
+      showToast('已恢复默认阅读排版', 'info');
     }
 
     function getEditingProfile() {
@@ -6553,6 +7139,10 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
       document.getElementById('cfg-global-fontsize-val').textContent = `${s.global.fontSize}px`;
       document.getElementById('cfg-global-lh').value = s.global.lineHeight;
       document.getElementById('cfg-global-lh-val').textContent = s.global.lineHeight;
+      document.getElementById('cfg-global-ls').value = s.global.letterSpacing ?? 0;
+      document.getElementById('cfg-global-ls-val').textContent = `${Number(s.global.letterSpacing ?? 0).toFixed(1)}px`;
+      document.getElementById('cfg-global-ps').value = s.global.paragraphSpacing ?? 28;
+      document.getElementById('cfg-global-ps-val').textContent = `${s.global.paragraphSpacing ?? 28}px`;
       document.getElementById('cfg-global-wheel').checked = !!s.global.wheelPaging;
       document.getElementById('cfg-global-arrow').checked = !!s.global.arrowPaging;
 
@@ -6567,7 +7157,6 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
       document.getElementById('cfg-syn-mod').checked = !!s.syntaxMode.showModifier;
       document.getElementById('cfg-syn-idiom').checked = !!s.syntaxMode.showIdiom;
 
-      document.getElementById('cfg-pure-tb').checked = !!s.pureMode.allowSelectionToolbar;
       document.getElementById('cfg-bot-strict').value = s.bottom.strictness;
       document.getElementById('cfg-bot-hidefull').checked = !!s.bottom.collapseFullTrans;
 
@@ -6727,6 +7316,14 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
       switchBookshelfView(bookshelfView);
     }
 
+    function importFromBookshelf() {
+      const preferred = openedBookId === null
+        ? undefined
+        : (openedBookId === '__unassigned__' ? '' : openedBookId);
+      closeBookshelfModal();
+      openImportModal(preferred);
+    }
+
     function closeBookshelfModal() {
       document.getElementById('bookshelf-modal').classList.add('hidden');
     }
@@ -6806,6 +7403,10 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
         onConfirm: () => {
           articles = articles.filter(a => a.id !== articleId);
           saveStorage(KEYS.ARTICLES, articles);
+          if (lastReadState && lastReadState.articleId === articleId) {
+            lastReadState = null;
+            saveStorage('rc_last_read_v1', null);
+          }
           if (currentArticleId === articleId) {
             currentArticleId = articles[0].id;
             currentParaIdx = 0;
@@ -6814,6 +7415,7 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
           renderReader();
           renderRightSidebar();
           renderBookshelfContent();
+          if (currentView === 'home') renderHome();
           showToast('文章已删除', 'info');
         }
       });
@@ -6895,7 +7497,7 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
           ? `<div class="space-y-2.5">${list.map(renderArticleRowCard).join('')}</div>`
           : `<div class="text-center py-14 text-xs text-muted space-y-2">
               <div>这本薄册里还没有文章</div>
-              <button onclick="closeBookshelfModal(); openImportModal();" class="px-3 py-1.5 rounded-xl bg-ink text-paper text-xs">去导入一篇新文章</button>
+              <button onclick="importFromBookshelf()" class="px-3 py-1.5 rounded-xl bg-ink text-paper text-xs">+ 导入到「${escapeHtml(book?.title || '本书册')}」</button>
             </div>`;
         return;
       }
@@ -6968,6 +7570,7 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
       const btn = document.getElementById('btn-ai-classify');
       btn.disabled = true;
       btn.innerHTML = '<span>⏳</span><span>AI 归类中...</span>';
+      const taskHandle = beginAITask('AI 自动归类书册');
 
       try {
         const artSummaries = articles.map(a => ({
@@ -6977,6 +7580,7 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
         }));
         const res = await callAI({
           task: 'summary',
+          signal: taskHandle.signal,
           systemPrompt: `你是图书编辑与知识管理专家。请将用户的英文阅读文章按主题合并归类为 2-5 本精读书册（主题相近的文章放入同一本书册）。
 严格返回 JSON：
 {
@@ -7041,8 +7645,10 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
         renderBookshelfContent();
         showToast(`AI 已自动整理为 ${books.length} 本主题书册`, 'success');
       } catch (err) {
-        showToast(`AI 自动归类失败：${err.message}`, 'error');
+        if (isAbortError(err)) showToast('已中止 AI 自动归类', 'info');
+        else showToast(`AI 自动归类失败：${err.message}`, 'error');
       } finally {
+        endAITask(taskHandle);
         btn.disabled = false;
         btn.innerHTML = '<span>✨</span><span>AI 自动归类</span>';
       }
@@ -7393,9 +7999,11 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
       resEl.textContent = `正在测试「${prof.name}」...`;
 
       const t0 = performance.now();
+      const taskHandle = beginAITask('测试模型连接');
       try {
         const reply = await callAI({
           profileOverride: prof,
+          signal: taskHandle.signal,
           systemPrompt: 'Reply with OK only.',
           userPrompt: 'Ping'
         });
@@ -7403,9 +8011,15 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
         resEl.className = 'text-xs font-medium text-pine';
         resEl.textContent = `✓ 「${prof.name}」连接成功！耗时 ${ms} ms（响应：${reply.slice(0, 20)}）`;
       } catch (err) {
-        resEl.className = 'text-xs font-medium text-vermilion';
-        resEl.textContent = `✕ ${err.message}`;
+        if (isAbortError(err)) {
+          resEl.className = 'text-xs font-medium text-muted';
+          resEl.textContent = '已中止连接测试';
+        } else {
+          resEl.className = 'text-xs font-medium text-vermilion';
+          resEl.textContent = `✕ ${err.message}`;
+        }
       } finally {
+        endAITask(taskHandle);
         btn.disabled = false;
         btn.textContent = '测试此模型连接';
       }
@@ -7511,7 +8125,17 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
         const sndBtn = document.getElementById('btn-sound-toggle');
         if (sndBtn) sndBtn.textContent = soundEnabled ? '🔊' : '🔇';
 
-        currentArticleId = articles[0].id;
+        headerHidden = loadStorage('rc_header_hidden_v1', false) === true;
+        lastReadState = loadStorage('rc_last_read_v1', null);
+        if (!lastReadState || !articles.some(a => a.id === lastReadState.articleId)) {
+          lastReadState = null;
+        }
+        currentArticleId = lastReadState?.articleId || articles[0].id;
+        {
+          const startArt = articles.find(a => a.id === currentArticleId) || articles[0];
+          const maxIdx = Math.max(0, (startArt?.paragraphs?.length || 1) - 1);
+          currentParaIdx = lastReadState ? Math.max(0, Math.min(maxIdx, Number(lastReadState.paraIdx) || 0)) : 0;
+        }
         editingProfileId = appSettings.ai.activeProfileId || appSettings.ai.profiles[0]?.id;
 
         applySettingsToDOM();
@@ -7529,6 +8153,7 @@ ${qaFocusBlindSpot ? `【聚焦盲区】${qaFocusBlindSpot.enSpan} -> ${qaFocusB
           setTimeout(() => refreshTtsVoices(false), 300);
         }
         loadInstalledDicts().catch(() => {});
+        showHome();
       } catch (err) {
         console.error('Init failed:', err);
       }
